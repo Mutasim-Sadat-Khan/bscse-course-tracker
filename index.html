@@ -466,7 +466,7 @@
     [data-theme="dark"] .elective-picker{background:#263a4a;color:#dafce7;border-color:#547a68}
     [data-theme="dark"] .elective-picker-hint{color:#a0d7bb}
     [data-theme="dark"] tr.is-complete .elective-picker{background:#e5f7eb;color:#153f2b}
-    /* Elect 2 and 3 are deliberately unavailable until Elect 1 sets the trail. */
+    /* Elect 2 follows Elect 1's trail; Elect 3 unlocks after Elect 2 and may use any trail. */
     .elective-picker:disabled,tbody tr.is-complete .elective-picker:disabled{
       background:#e8edeb;color:#7a8882;border-color:#c7d1ca;cursor:not-allowed;opacity:.82;
     }
@@ -782,7 +782,7 @@ const EEE_COURSES = [{"id":"e1","semester":1,"semLabel":"1st","startOfSemester":
 const DEPARTMENT_COURSES = {CSE:CSE_COURSES,EEE:EEE_COURSES};
 const DEPARTMENT_NAMES = {CSE:'BSCSE',EEE:'BSEEE'};
 // NSU CSE major elective trails transcribed from the supplied course lists.
-// All three major elective slots must draw from one trail; OPEN ELECT is separate.
+// Elect 1 and Elect 2 share a trail; Elect 3 may come from any trail. OPEN ELECT is separate.
 const CSE_ELECTIVE_TRAILS = [
   {id:'algorithms',name:'Algorithms and Computation Trail',courses:[
     ['CSE417','Numerical Methods'],
@@ -834,7 +834,7 @@ const CSE_ELECTIVE_TRAILS = [
   ]}
 ];
 // NSU EEE major elective trails transcribed from the supplied EEE screenshots.
-// Only Elect 1 establishes the trail; Elect 2 and Elect 3 stay within it.
+// Elect 1 establishes the trail for Elect 2; Elect 3 may come from any trail.
 const EEE_ELECTIVE_TRAILS = [
   {id:'solidstate',name:'Solid State Electronics Trail',courses:[
     ['EEE410','Semiconductor Devices and Technology'],
@@ -905,7 +905,7 @@ const electiveLookup = (department=activeDepartment) => DEPARTMENT_ELECTIVE_LOOK
 const electiveTrails = (department=activeDepartment) => DEPARTMENT_ELECTIVE_TRAILS[department];
 const electiveSelections = {}; // The active department's slot choices (persisted separately per department).
 const isMajorElective = c => !!c && electiveSlots().includes(c.id);
-// Elect 1 alone determines the trail. Elect 2 and 3 cannot independently choose a trail.
+// Elect 1 determines Elect 2's trail. Elect 3 is independent and may use any trail.
 const electiveTrail = () => electiveLookup().get(electiveSelections[electiveSlots()[0]])?.trailId || null;
 const formattedElectiveCode = code => code.replace(/([A-Z]{3})(\d{3})/g,'$1 $2');
 function displayCourseName(c){
@@ -925,8 +925,8 @@ function electivePickerMarkup(c){
   const trailLock=electiveTrail();
   const slotIndex=slots.indexOf(c.id);
   const locked=!first && (!trailLock || (slotIndex===2 && !electiveSelections[slots[1]]));
-  // Elect 1 offers every trail; other slots offer only its selected trail.
-  const trails=first?electiveTrails():(trailLock?electiveTrails().filter(t=>t.id===trailLock):[]);
+  // Elect 1 offers every trail; Elect 2 is restricted to Elect 1's trail; Elect 3 offers every trail.
+  const trails=first || slotIndex===2 ? electiveTrails() : (trailLock?electiveTrails().filter(t=>t.id===trailLock):[]);
   const choices=trails.map(t=>
     `<optgroup label="${esc(t.name)}">`+
       t.courses.map(([code,title])=>{
@@ -935,7 +935,7 @@ function electivePickerMarkup(c){
       }).join('')+'</optgroup>'
   ).join('');
   const lockName=electiveTrails().find(t=>t.id===trailLock)?.name;
-  const hint=first?'Elect 1 determines your trail':locked?(slotIndex===2&&trailLock?'Select an Elect 2 course first':'Select an Elect 1 course first'):`Trail: ${lockName}`;
+  const hint=first?'Elect 1 determines Elect 2’s trail':locked?(slotIndex===2&&trailLock?'Select an Elect 2 course first':'Select an Elect 1 course first'):slotIndex===1?`Trail: ${lockName}`:'Elect 3 can be from any trail';
   return `<select class="elective-picker" data-id="${c.id}" aria-label="Choose Elect ${slots.indexOf(c.id)+1} major elective course" ${locked?'disabled':''}>`+
       `<option value="" ${selected?'':'selected'}>${locked?(slotIndex===2&&trailLock?'Select Elect 2 first…':'Select Elect 1 first…'):'Choose elective course…'}</option>${choices}</select>`+
       `<small class="elective-picker-hint">${esc(hint)}</small>`;
@@ -967,8 +967,8 @@ function changeElectiveCourse(slot,code){
   }
   if(code){
     const selection=electiveLookup().get(code);
-    if(!selection || (!first && electiveTrail()!==selection.trailId)){
-      toast('Elect 2 and Elect 3 must be selected from the Elect 1 trail.','error');
+    if(!selection || (slot===slots[1] && electiveTrail()!==selection.trailId)){
+      toast('Elect 2 must be selected from the Elect 1 trail. Elect 3 may be from any trail.','error');
       resetPicker();return;
     }
     if(slots.some(id=>id!==slot && electiveSelections[id]===code)){
@@ -976,17 +976,17 @@ function changeElectiveCourse(slot,code){
       resetPicker();return;
     }
     if(first){
-      const mismatched=slots.slice(1).filter(id=>{
+      const mismatched=slots.slice(1,2).filter(id=>{
         const entry=electiveLookup().get(electiveSelections[id]);
         return entry && entry.trailId!==selection.trailId;
       });
       if(mismatched.some(id=>checkedIds.has(id)||preAdvisedIds.includes(id))){
-        toast('Remove conflicting Elect 2/3 courses from completed and pre-advising before changing trails.','error');
+        toast('Remove Elect 2 from completed/pre-advising before changing the Elect 1 trail.','error');
         resetPicker();return;
       }
       if(mismatched.length){
         const names=mismatched.map(id=>`Elect ${slots.indexOf(id)+1}`).join(' and ');
-        if(!window.confirm(`Switch to ${selection.trailName}? This will clear ${names}, which belong to another trail.`)){
+        if(!window.confirm(`Switch to ${selection.trailName}? This will clear ${names}, which must match Elect 1's trail.`)){
           resetPicker();return;
         }
         for(const id of mismatched)delete electiveSelections[id];
@@ -1272,15 +1272,16 @@ function normalizeDepartmentPart(department,part,oldVersion=5) {
   const slots=electiveSlots(department);
   const lookup=electiveLookup(department);
   const first=lookup.get(candidate[slots[0]]);
-  // Reject orphaned Elect 2/3 selections: only Elect 1 can establish the trail.
+  // Validate the serial elective chain: Elect 2 must match Elect 1; Elect 3 may use any trail.
   if(first){
     electives[slots[0]]=first.code;
     const seen=new Set([first.code]);
-    for(const slot of slots.slice(1)){
-      const found=lookup.get(candidate[slot]);
-      if(!found || seen.has(found.code) || found.trailId!==first.trailId)continue;
-      electives[slot]=found.code;
-      seen.add(found.code);
+    const second=lookup.get(candidate[slots[1]]);
+    if(second && !seen.has(second.code) && second.trailId===first.trailId){
+      electives[slots[1]]=second.code;
+      seen.add(second.code);
+      const third=lookup.get(candidate[slots[2]]);
+      if(third && !seen.has(third.code))electives[slots[2]]=third.code;
     }
   }
   const openElect={};
