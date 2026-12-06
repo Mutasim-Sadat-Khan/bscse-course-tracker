@@ -3,6 +3,7 @@
 <html data-theme="light" lang="en">
 <head>
 <meta charset="utf-8"/>
+<script id="early-theme-bootstrap">(function(){try{var saved=localStorage.getItem('nsu-course-tracker-theme');if(saved==='dark'||saved==='light'){document.documentElement.dataset.theme=saved;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=saved==='dark'?'#111c27':'#f5f8fc';}}catch(e){}})();</script>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
 <meta content="light dark" name="color-scheme"/>
 <meta content="#f5f8fc" id="siteThemeColor" name="theme-color"/>
@@ -93,7 +94,7 @@
     .plan-table td.plan-course {width:61%;font-size:17px}
     .plan-table td.plan-credit {width:9%;text-align:center}
     .plan-table td.plan-type {width:12%;text-align:center}
-    .plan-table td.plan-remove {width:8%;text-align:center}
+    .plan-table td.plan-remove {width:12%;text-align:center}
     .plan-badge {display:inline-block;border-radius:20px;padding:4px 9px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;background:#e7eff7;color:#315477;white-space:nowrap}
     .plan-badge.retake {background:#fff0db;color:#93550b}
     .plan-badge.warning {background:#fee9e6;color:#a53224;margin-top:4px}
@@ -660,23 +661,55 @@
 </style>
 <style id="preadvising-offered-sections-styles">
 .plan-course{vertical-align:middle;white-space:normal;}
-.plan-expand-toggle{vertical-align:middle;margin-right:9px;width:27px;height:27px;min-width:27px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #a8cdb7;border-radius:7px;background:#eff8f2;color:#176440;font-size:19px;line-height:1;cursor:pointer;transition:transform .16s ease,background .16s ease;}
+.plan-remove .plan-row-actions{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;}
+.plan-expand-toggle{width:32px;height:32px;min-width:32px;display:inline-grid;place-items:center;border:1px solid #a8cdb7;border-radius:50%;background:#edf8f1;color:#176440;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease;}
+.plan-expand-toggle:hover{background:#d9f1e2;box-shadow:0 3px 9px rgba(20,100,60,.18);transform:translateY(-1px)}
+.plan-expand-toggle:focus-visible{outline:3px solid rgba(47,155,103,.35);outline-offset:2px}
+.plan-expand-toggle span{display:block;font-size:17px;line-height:1;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .plan-expand-toggle[aria-expanded="true"] span{transform:rotate(180deg)}
-.plan-expand-toggle span{display:block;transition:transform .16s ease}
-.plan-offered-detail>td{padding:0!important;background:var(--panel,#fff)!important;white-space:normal!important;}
-.plan-offered-wrap{padding:12px 14px 15px 42px;background:rgba(31,132,83,.055);border-top:1px solid var(--line,#dce5e0);}
-.plan-offered-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:9px;font-size:12px;font-weight:850;color:var(--ink,#20352b);}
-.plan-offered-title span{font-size:11px;font-weight:650;color:var(--muted,#65766d)}
-.plan-offered-scroll{overflow-x:auto;max-width:100%;}
-.plan-offered-table{width:100%;border-collapse:collapse;font-size:12px;min-width:510px;}
-.plan-offered-table th{position:static;text-align:left;padding:7px 9px;background:rgba(31,132,83,.12);color:var(--ink,#20352b);border:1px solid var(--line,#dce5e0);white-space:nowrap;}
-.plan-offered-table td{padding:7px 9px;border:1px solid var(--line,#dce5e0);white-space:nowrap;color:var(--ink,#20352b);}
-.plan-offered-table tbody tr:nth-child(even) td{background:rgba(127,150,139,.07)}
-.plan-offered-empty{padding:13px 16px;color:var(--muted,#65766d);font-size:12px;}
-[data-theme="dark"] .plan-expand-toggle{background:#1d3c2d;border-color:#47785d;color:#aaf0c8;}
-[data-theme="dark"] .plan-offered-wrap{background:rgba(90,190,135,.08);}
-[data-theme="dark"] .plan-offered-table th{background:#263d36;}
-@media(max-width:650px){.plan-offered-wrap{padding:10px 8px 12px 12px}.plan-expand-toggle{width:24px;height:24px;min-width:24px;margin-right:6px}}
+.plan-offered-detail>td{padding:0!important;background:transparent!important;white-space:normal!important;border-top:0!important;}
+.plan-offered-wrap{padding:13px 16px 16px;background:#f0f7f3;border-top:1px solid #d4e3da;animation:planSubtableIn .28s ease both;}
+@keyframes planSubtableIn{from{opacity:0;transform:translateY(-7px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:translateY(0);clip-path:inset(0 0 0 0)}}
+.plan-offered-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 10px;font:800 12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#244b39;}
+.plan-offered-title span{font-size:11px;font-weight:650;color:#61776b}
+.plan-offered-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid #d4e0d9;border-radius:9px;background:#fff;}
+.plan-offered-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;}
+.plan-offered-table th{position:static;text-align:left;padding:9px 11px;background:#24483a!important;color:#f4fff8!important;border:0;border-right:1px solid rgba(255,255,255,.12);white-space:nowrap;font-weight:800;}
+.plan-offered-table th:nth-child(1){width:9%}.plan-offered-table th:nth-child(2){width:15%}.plan-offered-table th:nth-child(3){width:36%}.plan-offered-table th:nth-child(4){width:20%}.plan-offered-table th:nth-child(5){width:12%}
+.plan-offered-table td{padding:9px 11px;border:0;border-top:1px solid #e3ebe6;border-right:1px solid #e8efeb;background:#fff!important;color:#263b31!important;white-space:normal;overflow-wrap:anywhere;}
+.plan-offered-table tbody tr:nth-child(even) td{background:#f3f7f5!important;color:#263b31!important;}
+.plan-offered-table td:nth-child(3){white-space:normal;font-variant-numeric:tabular-nums;}
+.plan-offered-table th:last-child,.plan-offered-table td:last-child{border-right:0}
+.plan-offered-empty{padding:14px 16px;color:var(--muted,#65766d);font:12px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;}
+[data-theme="dark"] .plan-expand-toggle{background:#1d3c2d;border-color:#47785d;color:#b7f3ce;}
+[data-theme="dark"] .plan-expand-toggle:hover{background:#28533d;}
+[data-theme="dark"] .plan-offered-wrap{background:#172632;border-color:#344b5c;}
+[data-theme="dark"] .plan-offered-title{color:#dceee4;}
+[data-theme="dark"] .plan-offered-title span{color:#a9bbc8;}
+[data-theme="dark"] .plan-offered-scroll{background:#1c2c3b;border-color:#405363;}
+[data-theme="dark"] .plan-offered-table{background:#1c2c3b;}
+[data-theme="dark"] .plan-offered-table th{background:#28483e!important;color:#effff5!important;}
+[data-theme="dark"] .plan-offered-table td,[data-theme="dark"] .plan-offered-table tbody tr:nth-child(even) td{background:#1c2c3b!important;color:#e6eef5!important;border-color:#344858;}
+[data-theme="dark"] .plan-offered-table tbody tr:nth-child(even) td{background:#223444!important;}
+@media(max-width:650px){
+ .plan-remove .plan-row-actions{gap:5px}
+ .plan-expand-toggle{width:27px;height:27px;min-width:27px}
+ .plan-expand-toggle span{font-size:15px}
+ .plan-offered-wrap{padding:10px 8px 12px}
+ .plan-offered-scroll{overflow:visible;border:0;background:transparent}
+ .plan-offered-table,.plan-offered-table tbody{display:block;width:100%;min-width:0;background:transparent}
+ .plan-offered-table thead{display:none}
+ .plan-offered-table tbody{display:grid;grid-template-columns:1fr;gap:8px}
+ .plan-offered-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #d7e4dc;border-radius:9px;overflow:hidden;background:#fff;}
+ .plan-offered-table td{display:block;min-width:0;padding:8px 9px;border:0!important;border-bottom:1px solid #e7eee9!important;background:#fff!important;color:#263b31!important;font-size:11px;}
+ .plan-offered-table td:nth-child(3){grid-column:1/-1;white-space:normal;}
+ .plan-offered-table td::before{display:block;margin-bottom:2px;color:#718478;font:800 9px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.05em;}
+ .plan-offered-table td:nth-child(1)::before{content:"Section"}.plan-offered-table td:nth-child(2)::before{content:"Faculty"}.plan-offered-table td:nth-child(3)::before{content:"Time"}.plan-offered-table td:nth-child(4)::before{content:"Room"}.plan-offered-table td:nth-child(5)::before{content:"Seats available"}
+ [data-theme="dark"] .plan-offered-table tbody tr{background:#1c2c3b;border-color:#405363;}
+ [data-theme="dark"] .plan-offered-table td,[data-theme="dark"] .plan-offered-table tbody tr:nth-child(even) td{background:#1c2c3b!important;color:#e6eef5!important;border-color:#344858!important;}
+ [data-theme="dark"] .plan-offered-table td::before{color:#a9bbc8;}
+}
+@media(prefers-reduced-motion:reduce){.plan-expand-toggle,.plan-expand-toggle span{transition:none}.plan-offered-wrap{animation:none}}
 </style>
 </head>
 <body>
@@ -778,7 +811,7 @@
 </div>
 <div aria-label="Courses selected for pre-advising" class="table-shell" role="region" tabindex="0">
 <table class="plan-table" id="planTable">
-<colgroup><col style="width:10%"/><col style="width:61%"/><col style="width:9%"/><col style="width:12%"/><col style="width:8%"/></colgroup>
+<colgroup><col style="width:10%"/><col style="width:57%"/><col style="width:9%"/><col style="width:12%"/><col style="width:12%"/></colgroup>
 <thead><tr><th scope="col">SL.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">TYPE</th><th scope="col">REMOVE</th></tr></thead>
 <tbody id="preAdvRows"></tbody>
 <tfoot class="plan-footer"><tr><td colspan="2" id="planFooterLabel">TOTAL PRE-ADVISED CREDITS (MAXIMUM 14)</td><td class="total-number" id="planFooterCredits">0</td><td colspan="2" id="planFooterRemaining">14 credits available</td></tr></tfoot>
@@ -1054,7 +1087,7 @@ const INTERNSHIP_COURSE_CODE = 'CSE498R';
 function isInternshipCourse(course){return !!course && /^CSE\s*498R\b/i.test(course.course);}
 function hasInternshipPlanned(ids=preAdvisedIds){return ids.some(id=>isInternshipCourse(courseById.get(id)));}
 function planCreditLimit(ids=preAdvisedIds){return hasInternshipPlanned(ids)?1:STANDARD_PLAN_CREDIT_LIMIT;}
-let theme = 'light';
+let theme = document.documentElement.dataset.theme==='dark'?'dark':'light';
 const DARK_COURSE_COLORS = {
   '#009C42':'#5AE39B', // green course labels
   '#7135A2':'#C9A4FF', // purple course labels
@@ -1233,7 +1266,7 @@ function renderPlanner(){
     const badges=`<span class="plan-badge ${retake?'retake':''}">${retake?'Retake':'New'}</span>`+
       (missing.length?`<span class="plan-badge warning" title="${esc('Missing: '+missing.join(', '))}">⚠ Needs requirements</span>`:'');
     const expanded=expandedPreAdvCourses.has(id);
-    return `<tr data-id="${esc(id)}"><td class="plan-serial">${index+1}</td><td class="plan-course" style="${colorVars(c.courseColor)}"><button class="plan-expand-toggle" type="button" data-expand-id="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded?'Hide':'Show'} offered sections for ${esc(displayCourseName(c).replace(/\s+/g,' '))}" title="${expanded?'Hide':'Show'} offered sections"><span aria-hidden="true">⌄</span></button><span>${esc(displayCourseName(c))}</span></td><td class="plan-credit">${n(c.credits)}</td><td class="plan-type">${badges}</td><td class="plan-remove"><button class="circle-action remove-course" type="button" data-id="${esc(id)}" aria-label="Remove ${esc(displayCourseName(c).replace(/\s+/g,' '))} from pre-advising" title="Remove from pre-advising">×</button></td></tr>`+(expanded?renderOfferedSections(c,id):'');
+    return `<tr data-id="${esc(id)}"><td class="plan-serial">${index+1}</td><td class="plan-course" style="${colorVars(c.courseColor)}"><span>${esc(displayCourseName(c))}</span></td><td class="plan-credit">${n(c.credits)}</td><td class="plan-type">${badges}</td><td class="plan-remove"><span class="plan-row-actions"><button class="circle-action remove-course" type="button" data-id="${esc(id)}" aria-label="Remove ${esc(displayCourseName(c).replace(/\s+/g,' '))} from pre-advising" title="Remove from pre-advising">×</button><button class="plan-expand-toggle" type="button" data-expand-id="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded?'Hide':'Show'} offered sections for ${esc(displayCourseName(c).replace(/\s+/g,' '))}" title="${expanded?'Hide':'Show'} offered sections"><span aria-hidden="true">⌄</span></button></span></td></tr>`+(expanded?renderOfferedSections(c,id):'');
   }).join('');
   updatePlusButtons();
 }
