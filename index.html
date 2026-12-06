@@ -1130,6 +1130,30 @@
 }
 </style>
 
+<style id="advising-selected-and-conflict-state-fix">
+/* Selected sections always win over conflict styling and remain visibly green. */
+.plan-offered-table tr.is-advising-selected td,
+[data-theme="dark"] .plan-offered-table tr.is-advising-selected td{
+  background:#d5f1df!important;color:#155b36!important;border-color:#a9d9bb!important;
+}
+[data-theme="dark"] .plan-offered-table tr.is-advising-selected td{
+  background:#244936!important;color:#eafff1!important;border-color:#397653!important;
+}
+/* A conflicting/unverifiable option is unavailable: show a neutral slash, not remove. */
+.offered-select-btn.conflict,
+.offered-select-btn.unavailable,
+.offered-select-btn:disabled:not(.selected){
+  background:#87919b!important;color:#fff!important;border:1px solid #737e89!important;
+  box-shadow:none!important;opacity:1!important;font-size:21px!important;font-weight:800!important;
+  cursor:not-allowed!important;transform:none!important;
+}
+[data-theme="dark"] .offered-select-btn.conflict,
+[data-theme="dark"] .offered-select-btn.unavailable,
+[data-theme="dark"] .offered-select-btn:disabled:not(.selected){
+  background:#697582!important;color:#f5f7fa!important;border-color:#84909c!important;
+}
+.offered-select-btn.selected{background:#cc4147!important;color:#fff!important;}
+</style>
 </head>
 <body>
 <main>
@@ -1670,17 +1694,22 @@ function renderOfferedSections(course,id){
   const code=offeredCodeForCourse(course);
   const matches=code?spring2027OfferedRows.filter(row=>String(row.Course||'').replace(/\s+/g,'').toUpperCase()===code):[];
   if(!matches.length)return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-empty">No Spring 2027 offered sections found${code?' for '+esc(code):' for this course'}.</div></td></tr>`;
-  const selected=advisingSelections.find(item=>item.courseCode===code);
+  const selected=advisingSelections.find(item=>String(item.courseCode||'').replace(/\s+/g,'').toUpperCase()===code);
+  const normalizeTime=value=>String(value??'').replace(/\s+/g,' ').trim().toUpperCase();
   return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Seats</th><th>Choose</th></tr></thead><tbody>${matches.map(row=>{
     const section=String(row.Section??'');
-    const isSelected=!!selected&&selected.section===section;
-    const candidate={courseCode:code,time:String(row.Time??'')};
+    const rowTime=String(row.Time??'');
+    // Prefer the section identifier, but also match its normalized time. This
+    // keeps the selected row green if source data formats section IDs differently.
+    const isSelected=!!selected&&(String(selected.section??'').trim()===section.trim()||normalizeTime(selected.time)===normalizeTime(rowTime));
+    const candidate={courseCode:code,time:rowTime};
     const conflict=isSelected?null:findAdvisingConflict(candidate,code);
     const isConflict=!!conflict&&!conflict.unknown;
     const isUnknown=!!conflict&&conflict.unknown;
+    const isUnavailable=isConflict||isUnknown;
     const rowClass=isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'';
     const title=isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`;
-    return `<tr class="${rowClass}" title="${esc(title)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(row.Time)}</td><td>${esc(row.Room)}</td><td>${esc(row['Seats Available'])}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isConflict?'Time conflict':'Select section')}" aria-pressed="${isSelected}" ${isConflict||isUnknown?'disabled':''}>${isSelected?'×':isConflict?'×':'+'}</button></td></tr>`;
+    return `<tr class="${rowClass}" title="${esc(title)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td><td>${esc(row.Room)}</td><td>${esc(row['Seats Available'])}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button></td></tr>`;
   }).join('')}</tbody></table></div></div></td></tr>`;
 }
 function renderAdvisingSelectionTable(){
