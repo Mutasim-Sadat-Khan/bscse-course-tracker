@@ -2841,9 +2841,9 @@ function buttons(){
   $('cloudCheckNow').hidden=!state.user;
 }
 function blankProgress(){
-  return b.normalize({version:5,activeDepartment:'CSE',theme:'light',departments:{
-    CSE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{}},
-    EEE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{}}
+  return b.normalize({version:6,activeDepartment:'CSE',theme:'light',departments:{
+    CSE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{},advisingSelections:[]},
+    EEE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{},advisingSelections:[]}
   }});
 }
 // Merge only changes that the current device actually made. This means device
@@ -2883,11 +2883,30 @@ function mergeChanges(baseline,local,remote){
       }
       return output;
     };
+    // Offered-section choices are keyed by course code. Merge each course
+    // independently so cloud updates cannot silently discard this feature.
+    const mergeAdvisingSelections=()=>{
+      const keyByCourse=list=>new Map((Array.isArray(list)?list:[]).map(item=>[
+        String(item?.courseCode||'').replace(/\s+/g,'').toUpperCase(), item
+      ]).filter(([key])=>!!key));
+      const oldMap=keyByCourse(original.advisingSelections);
+      const newMap=keyByCourse(edited.advisingSelections);
+      const output=keyByCourse(newest.advisingSelections);
+      for(const code of new Set([...oldMap.keys(),...newMap.keys()])){
+        const oldItem=oldMap.get(code)||null;
+        const newItem=newMap.get(code)||null;
+        if(JSON.stringify(oldItem)===JSON.stringify(newItem))continue;
+        if(newItem)output.set(code,{...newItem});
+        else output.delete(code);
+      }
+      return [...output.values()];
+    };
     combined.departments[department]={
       checkedIds:mergeIds('checkedIds'),
       preAdvisedIds:mergeIds('preAdvisedIds'),
       electiveSelections:mergeChoices('electiveSelections'),
-      openElectSelections:mergeChoices('openElectSelections')
+      openElectSelections:mergeChoices('openElectSelections'),
+      advisingSelections:mergeAdvisingSelections()
     };
   }
   return b.normalize(combined)||blankProgress();
@@ -2935,7 +2954,7 @@ async function writeCloud(){
       result=mergeChanges(before,draft,existing);
       serial=(Number(record.exists()?record.data().syncSerial:0)||0)+1;
       transaction.set(ref,{
-        version:5,activeDepartment:result.activeDepartment,
+        version:6,activeDepartment:result.activeDepartment,
         departments:result.departments,checkedIds:result.checkedIds,
         preAdvisedIds:result.preAdvisedIds,theme:result.theme,
         savedAt:result.savedAt,updatedAt:serverTimestamp(),syncSerial:serial
