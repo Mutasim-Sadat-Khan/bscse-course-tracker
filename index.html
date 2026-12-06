@@ -1154,6 +1154,69 @@
 }
 .offered-select-btn.selected{background:#cc4147!important;color:#fff!important;}
 </style>
+
+<style id="advising-state-highlight-final-fix">
+/* Keep advising state colours above legacy table, theme, and mobile-card rules. */
+.plan-offered-table tbody tr.is-advising-selected,
+.plan-offered-table tbody tr.is-advising-selected > td {
+  background-color:#d5f1df !important;
+  color:#155b36 !important;
+  border-color:#a9d9bb !important;
+}
+.plan-offered-table tbody tr.is-advising-conflict,
+.plan-offered-table tbody tr.is-advising-conflict > td {
+  background-color:#f9dede !important;
+  color:#842a2a !important;
+  border-color:#e9b5b5 !important;
+}
+.plan-offered-table tbody tr.is-advising-unknown,
+.plan-offered-table tbody tr.is-advising-unknown > td {
+  background-color:#f8edcf !important;
+  color:#76551a !important;
+  border-color:#e6d39e !important;
+}
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected,
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected > td,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected > td {
+  background-color:#244936 !important;
+  color:#eafff1 !important;
+  border-color:#397653 !important;
+}
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict,
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict > td,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict > td {
+  background-color:#542b32 !important;
+  color:#ffe8e9 !important;
+  border-color:#87434c !important;
+}
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown,
+html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td,
+body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
+  background-color:#4b3d22 !important;
+  color:#fff0c9 !important;
+  border-color:#80652f !important;
+}
+/* Mobile cards use transparent cell backgrounds by default; state colours must remain visible. */
+@media (max-width: 700px) {
+  .plan-offered-table tbody tr.is-advising-selected > td,
+  .plan-offered-table tbody tr.is-advising-conflict > td,
+  .plan-offered-table tbody tr.is-advising-unknown > td {
+    background-color:transparent !important;
+  }
+  .plan-offered-table tbody tr.is-advising-selected { background-color:#d5f1df !important; }
+  .plan-offered-table tbody tr.is-advising-conflict { background-color:#f9dede !important; }
+  .plan-offered-table tbody tr.is-advising-unknown { background-color:#f8edcf !important; }
+  html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected,
+  body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-selected { background-color:#244936 !important; }
+  html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict,
+  body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict { background-color:#542b32 !important; }
+  html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown,
+  body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown { background-color:#4b3d22 !important; }
+}
+</style>
 </head>
 <body>
 <main>
@@ -1703,10 +1766,16 @@ function renderOfferedSections(course,id){
     // alone. Multiple faculty/sections can share a time; only the exact chosen
     // section should be green and expose the remove (×) action.
     const sameSection=String(selected?.section??'').trim()===section.trim();
-    const sameFaculty=String(selected?.faculty??'').trim().toUpperCase()===String(row.Faculty??'').trim().toUpperCase();
     const sameTime=normalizeTime(selected?.time)===normalizeTime(rowTime);
-    const sameRoom=String(selected?.room??'').trim().toUpperCase()===String(row.Room??'').trim().toUpperCase();
-    const isSelected=!!selected&&sameSection&&sameFaculty&&sameTime&&sameRoom;
+    const selectedFaculty=String(selected?.faculty??'').trim().toUpperCase();
+    const rowFaculty=String(row.Faculty??'').trim().toUpperCase();
+    const selectedRoom=String(selected?.room??'').trim().toUpperCase();
+    const rowRoom=String(row.Room??'').trim().toUpperCase();
+    // Older saved plans may not contain faculty/room. Match on the stable
+    // section + time first, and use faculty/room only when both sides exist.
+    const sameFaculty=!selectedFaculty||!rowFaculty||selectedFaculty===rowFaculty;
+    const sameRoom=!selectedRoom||!rowRoom||selectedRoom===rowRoom;
+    const isSelected=!!selected&&sameSection&&sameTime&&sameFaculty&&sameRoom;
     const candidate={courseCode:code,time:rowTime};
     // Do not ignore this course here: another section of this same course may
     // have the same/overlapping time and must be shown as a conflict.
