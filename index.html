@@ -1772,7 +1772,7 @@ function renderOfferedSections(course,id){
   if(!matches.length)return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-empty">No Spring 2027 offered sections found${code?' for '+esc(code):' for this course'}.</div></td></tr>`;
   const selected=advisingSelections.find(item=>String(item.courseCode||'').replace(/\s+/g,'').toUpperCase()===code);
   const normalizeTime=value=>String(value??'').replace(/\s+/g,' ').trim().toUpperCase();
-  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Seats</th><th>Choose</th></tr></thead><tbody>${matches.map(row=>{
+  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Choose</th></tr></thead><tbody>${matches.map(row=>{
     const section=String(row.Section??'');
     const rowTime=String(row.Time??'');
     // A selected section is identified by its actual catalogue row, not time
@@ -1798,7 +1798,7 @@ function renderOfferedSections(course,id){
     const isUnavailable=isConflict||isUnknown;
     const rowClass=isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'';
     const title=isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`;
-    return `<tr class="${rowClass}" title="${esc(title)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td><td>${esc(row.Room)}</td><td>${esc(row['Seats Available'])}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button></td></tr>`;
+    return `<tr class="${rowClass}" title="${esc(title)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button></td></tr>`;
   }).join('')}</tbody></table></div></div></td></tr>`;
 }
 function renderAdvisingSelectionTable(){
@@ -3700,6 +3700,117 @@ onAuthStateChanged(auth,user=>{
   }
 },error=>{status('Authentication unavailable: '+errMsg(error),'error');buttons();});
 </script>
+
+<style id="advising-mobile-layout-and-offered-columns-fix">
+/* Offered-sections subtable now contains only the four useful columns. */
+.plan-offered-table{width:100%!important;min-width:0!important;table-layout:fixed!important;}
+.plan-offered-table th:nth-child(1),.plan-offered-table td:nth-child(1){width:13%!important;}
+.plan-offered-table th:nth-child(2),.plan-offered-table td:nth-child(2){width:20%!important;}
+.plan-offered-table th:nth-child(3),.plan-offered-table td:nth-child(3){width:52%!important;}
+.plan-offered-table th:nth-child(4),.plan-offered-table td:nth-child(4){width:15%!important;text-align:center!important;}
+.plan-offered-table td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap!important;}
+.plan-offered-table td:nth-child(4){vertical-align:middle!important;}
+.plan-offered-table th,.plan-offered-table td{padding:10px 12px!important;}
+@media(max-width:650px){
+  /* Catalogue options become compact, readable cards with no redundant room/seats fields. */
+  .plan-offered-table,.plan-offered-table tbody{display:block!important;width:100%!important;}
+  .plan-offered-table thead{display:none!important;}
+  .plan-offered-table tbody{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
+  .plan-offered-table tbody tr{
+    display:grid!important;
+    grid-template-columns:minmax(54px,.55fr) minmax(0,1fr) 38px!important;
+    grid-template-rows:auto auto!important;
+    align-items:center!important;
+    gap:4px 10px!important;
+    padding:10px 11px!important;margin:0!important;
+    border:1px solid #cbd5df!important;border-radius:10px!important;
+    background:#e9eef3!important;overflow:hidden!important;
+  }
+  .plan-offered-table tbody td{
+    display:flex!important;flex-direction:column!important;
+    min-width:0!important;padding:2px 0!important;margin:0!important;
+    border:0!important;background:transparent!important;
+    color:#26384b!important;font:500 12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+    overflow-wrap:anywhere!important;
+  }
+  .plan-offered-table tbody td::before{
+    display:block!important;margin:0 0 3px!important;
+    color:#66788a!important;font:800 9px/1.2 system-ui,sans-serif!important;
+    text-transform:uppercase!important;letter-spacing:.05em!important;
+  }
+  .plan-offered-table tbody td:nth-child(1){grid-column:1!important;grid-row:1 / span 2!important;justify-content:center!important;font-size:15px!important;font-weight:800!important;}
+  .plan-offered-table tbody td:nth-child(1)::before{content:"Section";}
+  .plan-offered-table tbody td:nth-child(2){grid-column:2!important;grid-row:1!important;}
+  .plan-offered-table tbody td:nth-child(2)::before{content:"Faculty";}
+  .plan-offered-table tbody td:nth-child(3){grid-column:2!important;grid-row:2!important;white-space:normal!important;}
+  .plan-offered-table tbody td:nth-child(3)::before{content:"Time";}
+  .plan-offered-table tbody td:nth-child(4){grid-column:3!important;grid-row:1 / span 2!important;align-items:center!important;justify-content:center!important;}
+  .plan-offered-table tbody td:nth-child(4)::before{content:none!important;}
+  .plan-offered-table .offered-select-btn{width:32px!important;height:32px!important;min-width:32px!important;}
+  .plan-offered-table tr.is-advising-selected{background:#d5f1df!important;border-color:#a9d9bb!important;}
+  .plan-offered-table tr.is-advising-conflict{background:#f9dede!important;border-color:#e9b5b5!important;}
+  .plan-offered-table tr.is-advising-unknown{background:#f8edcf!important;border-color:#e6d39e!important;}
+  .plan-offered-table tr.is-advising-selected td{color:#155b36!important;}
+  .plan-offered-table tr.is-advising-conflict td{color:#842a2a!important;}
+  .plan-offered-table tr.is-advising-unknown td{color:#76551a!important;}
+  [data-theme="dark"] .plan-offered-table tbody tr{background:#263746!important;border-color:#405466!important;}
+  [data-theme="dark"] .plan-offered-table tbody td{background:transparent!important;color:#eaf1f8!important;}
+  [data-theme="dark"] .plan-offered-table tbody td::before{color:#a9bbc8!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-selected{background:#244936!important;border-color:#397653!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-conflict{background:#542b32!important;border-color:#87434c!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-unknown{background:#4b3d22!important;border-color:#80652f!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-selected td{color:#eafff1!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-conflict td{color:#ffe8e9!important;}
+  [data-theme="dark"] .plan-offered-table tr.is-advising-unknown td{color:#fff0c9!important;}
+
+  /* Selected sections: polished compact cards instead of a squeezed miniature table. */
+  .advising-selection-table-wrap{padding:10px!important;overflow:visible!important;}
+  .advising-selection-table,.advising-selection-table tbody{display:block!important;width:100%!important;min-width:0!important;}
+  .advising-selection-table thead{display:none!important;}
+  .advising-selection-table tbody{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;}
+  .advising-selection-table tbody tr{
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-rows:auto auto auto auto!important;
+    gap:0 12px!important;width:100%!important;min-width:0!important;
+    padding:12px 13px!important;margin:0!important;
+    border:1px solid var(--adv-border)!important;border-radius:12px!important;
+    background:var(--adv-cell)!important;
+    box-shadow:0 2px 8px rgba(25,42,58,.06)!important;
+  }
+  .advising-selection-table tbody td{
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+    justify-content:center!important;min-width:0!important;width:auto!important;
+    padding:7px 2px!important;border:0!important;border-bottom:1px solid var(--adv-border)!important;
+    background:transparent!important;color:var(--adv-text)!important;
+    font:550 12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+    overflow-wrap:anywhere!important;word-break:normal!important;
+  }
+  .advising-selection-table tbody td::before{
+    display:block!important;margin:0 0 3px!important;color:var(--adv-muted)!important;
+    font:800 9px/1.2 system-ui,sans-serif!important;text-transform:uppercase!important;letter-spacing:.06em!important;
+  }
+  .advising-selection-table tbody td:nth-child(1){display:none!important;}
+  .advising-selection-table tbody td:nth-child(2){grid-column:1!important;grid-row:1!important;padding-top:1px!important;border:0!important;color:var(--adv-text)!important;font-size:15px!important;font-weight:850!important;}
+  .advising-selection-table tbody td:nth-child(2)::before{content:"Course";font-size:9px!important;}
+  .advising-selection-table tbody td:nth-child(3){grid-column:1!important;grid-row:2!important;border:0!important;padding-top:2px!important;color:#176440!important;font-weight:750!important;}
+  .advising-selection-table tbody td:nth-child(3)::before{content:"Section";}
+  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:2!important;border:0!important;padding-top:2px!important;}
+  .advising-selection-table tbody td:nth-child(4)::before{content:"Faculty";}
+  .advising-selection-table tbody td:nth-child(5){grid-column:1/-1!important;grid-row:3!important;margin:5px 0!important;padding:9px 10px!important;border:1px solid #cfe5d7!important;border-radius:8px!important;background:#edf8f1!important;color:#174c32!important;font-size:13px!important;font-weight:750!important;white-space:normal!important;}
+  .advising-selection-table tbody td:nth-child(5)::before{content:"Class time";color:#527762!important;}
+  .advising-selection-table tbody td:nth-child(6){grid-column:1!important;grid-row:4!important;border:0!important;padding-bottom:1px!important;}
+  .advising-selection-table tbody td:nth-child(6)::before{content:"Room";}
+  .advising-selection-table tbody td:nth-child(7){grid-column:2!important;grid-row:4!important;border:0!important;padding-bottom:1px!important;}
+  .advising-selection-table tbody td:nth-child(7)::before{content:"Fees";}
+  .advising-selection-table tbody td:nth-child(8){grid-column:2!important;grid-row:1!important;align-items:flex-end!important;justify-content:center!important;border:0!important;padding:0!important;}
+  .advising-selection-table tbody td:nth-child(8)::before{content:none!important;}
+  .advising-selection-table .advising-remove-btn{width:32px!important;height:32px!important;min-width:32px!important;}
+  [data-theme="dark"] .advising-selection-table tbody tr{background:var(--adv-cell)!important;border-color:var(--adv-border)!important;}
+  [data-theme="dark"] .advising-selection-table tbody td:nth-child(5){background:#203f32!important;border-color:#38664e!important;color:#eafff1!important;}
+  [data-theme="dark"] .advising-selection-table tbody td:nth-child(5)::before{color:#b6d9c4!important;}
+}
+</style>
+
 </body>
 </html>
 
