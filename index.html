@@ -712,8 +712,8 @@
 .plan-expand-toggle span{display:block;font-size:17px;line-height:1;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .plan-expand-toggle[aria-expanded="true"] span{transform:rotate(180deg)}
 .plan-offered-detail>td{padding:0!important;background:transparent!important;white-space:normal!important;border-top:0!important;}
-.plan-offered-wrap{padding:13px 16px 16px;background:#f0f7f3;border-top:1px solid #d4e3da;animation:planSubtableIn .28s ease both;}
-@keyframes planSubtableIn{from{opacity:0;transform:translateY(-7px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:translateY(0);clip-path:inset(0 0 0 0)}}
+.plan-offered-wrap{padding:13px 16px 16px;background:#f0f7f3;border-top:1px solid #d4e3da;animation:none!important;}
+
 .plan-offered-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 10px;font:800 12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#244b39;}
 .plan-offered-title span{font-size:11px;font-weight:650;color:#61776b}
 .plan-offered-scroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid #d4e0d9;border-radius:9px;background:#fff;}
@@ -1215,6 +1215,19 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-conflict { background-color:#542b32 !important; }
   html[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown,
   body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown { background-color:#4b3d22 !important; }
+}
+</style>
+
+<style id="advising-no-selection-animation-final">
+/* The offered-sections subtable is re-rendered after selection; keep updates instant. */
+.plan-offered-wrap,
+.plan-offered-table,
+.plan-offered-table tbody,
+.plan-offered-table tbody tr,
+.plan-offered-table tbody td,
+.plan-offered-table .offered-select-btn {
+  animation: none !important;
+  transition: none !important;
 }
 </style>
 </head>
