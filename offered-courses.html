@@ -17,12 +17,23 @@ button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #cdd7df;pa
 [data-theme="dark"] body{background:linear-gradient(180deg,#111c27 0,#0f1722 320px);color:var(--ink)}[data-theme="dark"] .eyebrow{color:#81e3ac}[data-theme="dark"] button:not(.primary){background:#263748;border-color:#465b6b;color:#eef6ff}[data-theme="dark"] button:not(.primary):hover{background:#344b5f}[data-theme="dark"] .metric{border-color:#354758}[data-theme="dark"] th{border-color:#465867;border-bottom-color:#71818d}[data-theme="dark"] td{border-color:#354758}[data-theme="dark"] tbody tr:hover td{background:#223b32}[data-theme="dark"] td:nth-child(2){color:#81e3ac}[data-theme="dark"] button.primary,[data-theme="dark"] .page-buttons button[aria-current="page"]{background:#1d7650;border-color:#2d8d65}
 @media(max-width:650px){main{padding:22px 14px 34px}.summary{grid-template-columns:1fr 1fr}.summary .metric:last-child{grid-column:1/-1}.topline{align-items:flex-start}.top-actions{width:100%}.top-actions button{flex:1}.controls{align-items:stretch}.search-wrap{max-width:none}.result-line{align-items:flex-start}}
 </style>
+
+<style id="catalogue-layout-and-toggle-fix">
+.top-actions .theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;padding:7px 10px 7px 12px;min-height:38px;width:auto;flex:0 0 auto;font:700 12px system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;}
+.top-actions .theme-icon{font-size:17px;line-height:1;display:inline-block;width:19px;text-align:center;}
+.top-actions .switch-track{width:39px;height:23px;flex-shrink:0;border-radius:20px;background:#c8d1d6;padding:3px;display:inline-flex;align-items:center;transition:background .2s;}
+.top-actions .switch-thumb{display:block;background:#fff;border-radius:50%;height:17px;width:17px;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .2s;}
+[data-theme="dark"] .top-actions .switch-track{background:#329c6c;}
+[data-theme="dark"] .top-actions .switch-thumb{transform:translateX(16px);}
+@media(max-width:650px){.top-actions{width:auto;justify-content:flex-start;align-items:center;gap:8px}.top-actions .theme-toggle{margin:0;min-height:38px;padding:7px 10px 7px 12px;gap:9px;flex:0 0 auto}.top-actions .theme-icon{width:19px;font-size:17px}.top-actions #themeLabel{display:inline}.top-actions .switch-track{width:39px;height:23px}.top-actions .switch-thumb{width:17px;height:17px}[data-theme="dark"] .top-actions .switch-thumb{transform:translateX(16px)}.topline{align-items:flex-start;gap:12px}.top-actions button{flex:0 0 auto}}
+@media(max-width:650px){.controls{align-items:stretch}.page-size{display:flex;align-items:center;justify-content:space-between;gap:10px}.page-size select{min-width:110px}}
+</style>
 </head>
 <body>
 <main>
   <div class="topline">
     <div><div class="eyebrow">North South University · Course Catalogue</div><h1>Spring 2027 Offered Courses</h1><p class="intro">Browse the offered course sections, faculty, schedules, rooms, and available seats.</p></div>
-    <div class="top-actions"><button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false"><span id="themeIcon">☾</span><span id="themeLabel">Dark mode</span></button><button type="button" onclick="location.href='./index.html'">← Back to Course Tracker</button></div>
+    <div class="top-actions"><button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button"><span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span><span id="themeLabel">Dark mode</span><span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span></button><button type="button" onclick="location.href='./index.html'">← Back to Course Tracker</button></div>
   </div>
   <section class="summary" aria-label="Catalogue summary">
     <div class="metric"><div class="label">Offered sections</div><strong id="totalSections">4,009</strong></div>
@@ -31,7 +42,7 @@ button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #cdd7df;pa
   </section>
   <div class="controls">
     <div class="search-wrap"><input id="searchInput" type="search" placeholder="Search course, section, faculty, time, room, or seats…" aria-label="Search offered courses"></div>
-    <label class="page-size">Rows per page <select id="pageSize"><option>25</option><option>50</option><option>100</option><option>200</option></select></label>
+    <label class="page-size">Rows per page <select id="pageSize"><option>25</option><option>50</option><option>100</option><option>200</option><option value="all">All</option></select></label>
   </div>
   <div class="result-line"><span id="resultCount" aria-live="polite">Showing all 4,009 sections</span><span>Tip: select a column heading to sort</span></div>
   <div class="table-shell"><table aria-label="Spring 2027 offered course sections"><thead><tr id="tableHead"></tr></thead><tbody id="courseRows"></tbody></table><div class="empty" id="emptyState" hidden>No offered courses match your search.</div></div>
@@ -53,7 +64,7 @@ function render(){
  const q=$('searchInput').value.trim().toLowerCase();
  filtered=courses.filter(row=>!q||columns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
  filtered.sort((a,b)=>compare(a,b,sortKey)*sortDir);
- const size=Number($('pageSize').value), pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);
+ const sizeValue=$('pageSize').value;const size=sizeValue==='all'?Math.max(1,filtered.length):Number(sizeValue);const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);
  const start=(page-1)*size, slice=filtered.slice(start,start+size);
  $('courseRows').innerHTML=slice.map(row=>'<tr>'+columns.map(k=>`<td>${escapeHTML(row[k]??'')}</td>`).join('')+'</tr>').join('');
  $('emptyState').hidden=filtered.length!==0;
@@ -72,3 +83,4 @@ applyTheme(savedTheme());$('themeToggle').addEventListener('click',()=>{const ne
 render();
 </script>
 </body></html>
+
