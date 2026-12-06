@@ -1699,11 +1699,18 @@ function renderOfferedSections(course,id){
   return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Seats</th><th>Choose</th></tr></thead><tbody>${matches.map(row=>{
     const section=String(row.Section??'');
     const rowTime=String(row.Time??'');
-    // Prefer the section identifier, but also match its normalized time. This
-    // keeps the selected row green if source data formats section IDs differently.
-    const isSelected=!!selected&&(String(selected.section??'').trim()===section.trim()||normalizeTime(selected.time)===normalizeTime(rowTime));
+    // A selected section is identified by its actual catalogue row, not time
+    // alone. Multiple faculty/sections can share a time; only the exact chosen
+    // section should be green and expose the remove (×) action.
+    const sameSection=String(selected?.section??'').trim()===section.trim();
+    const sameFaculty=String(selected?.faculty??'').trim().toUpperCase()===String(row.Faculty??'').trim().toUpperCase();
+    const sameTime=normalizeTime(selected?.time)===normalizeTime(rowTime);
+    const sameRoom=String(selected?.room??'').trim().toUpperCase()===String(row.Room??'').trim().toUpperCase();
+    const isSelected=!!selected&&sameSection&&sameFaculty&&sameTime&&sameRoom;
     const candidate={courseCode:code,time:rowTime};
-    const conflict=isSelected?null:findAdvisingConflict(candidate,code);
+    // Do not ignore this course here: another section of this same course may
+    // have the same/overlapping time and must be shown as a conflict.
+    const conflict=isSelected?null:findAdvisingConflict(candidate);
     const isConflict=!!conflict&&!conflict.unknown;
     const isUnknown=!!conflict&&conflict.unknown;
     const isUnavailable=isConflict||isUnknown;
@@ -1875,10 +1882,13 @@ function schedulesOverlap(a,b){
   const intervalsOverlap=x.start<y.end&&y.start<x.end;
   return sameStart||sameEnd||intervalsOverlap;
 }
-function findAdvisingConflict(candidate,ignoreCourseCode=''){
+function findAdvisingConflict(candidate,ignoreCourseCode=null){
   if(!parseOfferedSchedule(candidate.time))return {unknown:true,item:candidate};
   for(const current of advisingSelections){
-    if(String(current.courseCode).toUpperCase()===String(ignoreCourseCode||candidate.courseCode).toUpperCase())continue;
+    // During rendering, compare against every selected section, including a
+    // different faculty/section of the same course. During replacement only,
+    // selectOfferedSection passes that course code to ignore its old selection.
+    if(ignoreCourseCode!==null && String(current.courseCode).replace(/\s+/g,'').toUpperCase()===String(ignoreCourseCode).replace(/\s+/g,'').toUpperCase())continue;
     if(!parseOfferedSchedule(current.time))return {unknown:true,item:current};
     if(schedulesOverlap(candidate.time,current.time))return {unknown:false,item:current};
   }
