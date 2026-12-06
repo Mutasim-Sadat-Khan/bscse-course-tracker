@@ -1330,12 +1330,22 @@ function renderAdvisingSelectionTable(){
   </tr>`).join('');
 }
 function selectOfferedSection(code,section){
+  code=String(code||'').replace(/\s+/g,'').toUpperCase();
+  section=String(section??'');
   const row=spring2027OfferedRows.find(item=>String(item.Course||'').replace(/\s+/g,'').toUpperCase()===code&&String(item.Section??'')===section);
-  if(!row)return;
-  const existing=advisingSelections.findIndex(item=>item.courseCode===code);
+  if(!row){console.warn('Offered section could not be matched:',{code,section});announcePlan(`Could not find ${code} section ${section} in the Spring 2027 catalogue.`,'error');return;}
+  const existing=advisingSelections.findIndex(item=>String(item.courseCode).toUpperCase()===code);
   const item={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
   if(existing>=0)advisingSelections.splice(existing,1,item);else advisingSelections.push(item);
-  revision++;renderPlanner();queueAutoSave();
+  // Reveal and paint the destination table immediately; this is independent of cloud sync.
+  const target=byId('advisingSelectionSection');
+  if(target){target.hidden=false;target.removeAttribute('hidden');}
+  renderAdvisingSelectionTable();
+  revision++;
+  captureActiveDepartment();
+  queueAutoSave();
+  // Re-render the offered rows so the chosen section is visibly highlighted.
+  renderPlanner();
   announcePlan(`${code} section ${section} ${existing>=0?'updated':'added'} to Advising Course Selection.`,'success');
 }
 function removeAdvisingSelection(code){
@@ -2077,9 +2087,16 @@ byId('courseRows').addEventListener('click',event=>{
     else addPreAdvisingCourse(button.dataset.id);
   }
 });
+// Capture selection clicks at document level so nested-table clicks still work
+// even if another table/container handler changes or stops bubbling.
+document.addEventListener('click',event=>{
+  const selectButton=event.target instanceof Element ? event.target.closest('button[data-select-offered]') : null;
+  if(!selectButton)return;
+  event.preventDefault();
+  event.stopPropagation();
+  selectOfferedSection(selectButton.dataset.courseCode,selectButton.dataset.section);
+},true);
 byId('preAdvRows').addEventListener('click',event=>{
-  const selectButton=event.target.closest('button[data-select-offered]');
-  if(selectButton){selectOfferedSection(selectButton.dataset.courseCode,selectButton.dataset.section);return;}
   const expander=event.target.closest('button[data-expand-id]');
   if(expander){const id=expander.dataset.expandId;if(expandedPreAdvCourses.has(id))expandedPreAdvCourses.delete(id);else expandedPreAdvCourses.add(id);renderPlanner();return;}
   const button=event.target.closest('button.remove-course');
