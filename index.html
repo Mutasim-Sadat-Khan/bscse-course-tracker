@@ -773,6 +773,52 @@
 }
 </style>
 
+
+<style id="advising-responsive-and-conflict-guard">
+/* Stable desktop sizing: reserve enough room for both remove and expand actions. */
+#planTable{width:100%;max-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;}
+#planTable col:nth-child(1){width:7%!important}#planTable col:nth-child(2){width:43%!important}#planTable col:nth-child(3){width:8%!important}#planTable col:nth-child(4){width:14%!important}#planTable col:nth-child(5){width:28%!important}
+#planTable td.plan-remove{padding:7px 5px!important;}
+#planTable .plan-row-actions{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:nowrap;min-width:0;}
+#planTable .plan-row-actions button{flex:0 0 auto;}
+.advising-selection-table-wrap{overflow-x:hidden;width:100%;}
+.advising-selection-table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;}
+.advising-selection-table th,.advising-selection-table td{overflow-wrap:anywhere;word-break:normal;}
+.advising-selection-table th:nth-child(1){width:5%}.advising-selection-table th:nth-child(2){width:13%}.advising-selection-table th:nth-child(3){width:8%}.advising-selection-table th:nth-child(4){width:10%}.advising-selection-table th:nth-child(5){width:23%}.advising-selection-table th:nth-child(6){width:13%}.advising-selection-table th:nth-child(7){width:10%}.advising-selection-table th:nth-child(8){width:8%}
+@media(max-width:650px){
+  #planTable col:nth-child(1){width:7%!important}#planTable col:nth-child(2){width:41%!important}#planTable col:nth-child(3){width:8%!important}#planTable col:nth-child(4){width:14%!important}#planTable col:nth-child(5){width:30%!important}
+  #planTable td.plan-course{padding-left:4px!important;padding-right:3px!important;}
+  #planTable td.plan-remove{padding:5px 2px!important;}
+  #planTable .plan-row-actions{gap:4px!important;}
+  #planTable .circle-action.remove-course,#planTable .plan-expand-toggle{width:clamp(21px,6.4vw,26px)!important;height:clamp(21px,6.4vw,26px)!important;min-width:clamp(21px,6.4vw,26px)!important;}
+  .advising-selection-table-wrap{overflow:visible!important;}
+  .advising-selection-table,.advising-selection-table tbody{display:block!important;width:100%!important;min-width:0!important;}
+  .advising-selection-table thead{display:none!important;}
+  .advising-selection-table tbody{display:grid!important;grid-template-columns:minmax(0,1fr);gap:9px;}
+  .advising-selection-table tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;padding:9px 10px;border:1px solid var(--line,#d7e1dc);border-radius:10px;background:var(--panel,#fff);}
+  .advising-selection-table tbody td{display:flex!important;flex-direction:column;min-width:0;width:auto!important;padding:5px 2px!important;border:0!important;border-bottom:1px solid var(--line,#d7e1dc);font-size:12px!important;line-height:1.35;overflow-wrap:anywhere;}
+  .advising-selection-table tbody td::before{display:block;margin-bottom:3px;color:var(--muted,#718478);font:800 9px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;}
+  .advising-selection-table tbody td:nth-child(1){grid-column:1;grid-row:1;}
+  .advising-selection-table tbody td:nth-child(2){grid-column:1;grid-row:2;}
+  .advising-selection-table tbody td:nth-child(3){grid-column:2;grid-row:2;}
+  .advising-selection-table tbody td:nth-child(4){grid-column:1;grid-row:3;}
+  .advising-selection-table tbody td:nth-child(5){grid-column:1/-1;grid-row:4;}
+  .advising-selection-table tbody td:nth-child(6){grid-column:1;grid-row:5;}
+  .advising-selection-table tbody td:nth-child(7){grid-column:2;grid-row:5;}
+  .advising-selection-table tbody td:nth-child(8){grid-column:2;grid-row:1;align-items:flex-end;justify-content:center;border:0;}
+  .advising-selection-table tbody td:nth-child(1)::before{content:"SL."}
+  .advising-selection-table tbody td:nth-child(2)::before{content:"Course"}
+  .advising-selection-table tbody td:nth-child(3)::before{content:"Section"}
+  .advising-selection-table tbody td:nth-child(4)::before{content:"Faculty"}
+  .advising-selection-table tbody td:nth-child(5)::before{content:"Time"}
+  .advising-selection-table tbody td:nth-child(6)::before{content:"Room"}
+  .advising-selection-table tbody td:nth-child(7)::before{content:"Fees"}
+  .advising-selection-table tbody td:nth-child(8)::before{content:"Remove"}
+  .advising-selection-table .advising-remove-btn{width:28px!important;height:28px!important;min-width:28px!important;}
+  [data-theme="dark"] .advising-selection-table tbody tr{background:var(--panel,#1c2c3b);border-color:var(--line,#405363);}
+}
+</style>
+
 </head>
 <body>
 <main>
@@ -1336,6 +1382,12 @@ function selectOfferedSection(code,section){
   if(!row){console.warn('Offered section could not be matched:',{code,section});announcePlan(`Could not find ${code} section ${section} in the Spring 2027 catalogue.`,'error');return;}
   const existing=advisingSelections.findIndex(item=>String(item.courseCode).toUpperCase()===code);
   const item={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
+  const conflict=findAdvisingConflict(item,code);
+  if(conflict){
+    if(conflict.unknown){announcePlan(`Cannot add ${code} section ${section}: its time or another selected course's time is TBA/unsupported, so a clash cannot be ruled out.`,'error');return;}
+    announcePlan(`${code} section ${section} conflicts with ${conflict.item.courseCode} section ${conflict.item.section} (${conflict.item.time}). Choose a different section.`,'error');
+    return;
+  }
   if(existing>=0)advisingSelections.splice(existing,1,item);else advisingSelections.push(item);
   // Reveal and paint the destination table immediately; this is independent of cloud sync.
   const target=byId('advisingSelectionSection');
@@ -1452,6 +1504,35 @@ function getSnapshot() {
     savedAt:new Date().toISOString()
   };
 }
+function parseOfferedSchedule(value){
+  const match=String(value||'').trim().match(/^([A-Z]+)\s+(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*(\d{1,2}:\d{2}\s*[AP]M)$/i);
+  if(!match)return null;
+  const toMinutes=raw=>{
+    const m=raw.trim().match(/^(\d{1,2}):(\d{2})\s*([AP])M$/i);
+    if(!m)return null;
+    let h=Number(m[1])%12;if(m[3].toUpperCase()==='P')h+=12;
+    return h*60+Number(m[2]);
+  };
+  const start=toMinutes(match[2]),end=toMinutes(match[3]);
+  if(start===null||end===null||end<=start)return null;
+  return {days:new Set(match[1].toUpperCase().split('')),start,end};
+}
+function schedulesOverlap(a,b){
+  const x=parseOfferedSchedule(a),y=parseOfferedSchedule(b);
+  // Unknown/TBA schedules cannot be safely proven conflict-free.
+  if(!x||!y)return true;
+  if(![...x.days].some(day=>y.days.has(day)))return false;
+  return x.start<y.end&&y.start<x.end;
+}
+function findAdvisingConflict(candidate,ignoreCourseCode=''){
+  if(!parseOfferedSchedule(candidate.time))return {unknown:true,item:candidate};
+  for(const current of advisingSelections){
+    if(String(current.courseCode).toUpperCase()===String(ignoreCourseCode||candidate.courseCode).toUpperCase())continue;
+    if(!parseOfferedSchedule(current.time))return {unknown:true,item:current};
+    if(schedulesOverlap(candidate.time,current.time))return {unknown:false,item:current};
+  }
+  return null;
+}
 function normalizeDepartmentPart(department,part,oldVersion=5) {
   const list=DEPARTMENT_COURSES[department];
   const known=new Map(list.map(c=>[c.id,c]));
@@ -1503,8 +1584,13 @@ function normalizeDepartmentPart(department,part,oldVersion=5) {
     const code=String(item?.courseCode||'').replace(/\s+/g,'').toUpperCase();
     const row=validOffered.get(code+'|'+String(item?.section||''));
     if(!row || advising.some(x=>x.courseCode===code))continue;
-    advising.push({courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''});
+    const restored={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
+    // Older saved copies may contain timetable clashes. Normalize them safely
+    // and deterministically rather than restoring an impossible timetable.
+    if(!parseOfferedSchedule(restored.time)||advising.some(existing=>schedulesOverlap(existing.time,restored.time)))continue;
+    advising.push(restored);
   }
+  advising.sort((a,b)=>a.courseCode.localeCompare(b.courseCode));
   return {checkedIds:[...selected].sort(),preAdvisedIds:planned,electiveSelections:electives,openElectSelections:openElect,advisingSelections:advising};
 }
 
@@ -2765,7 +2851,7 @@ window.BSCSEBridge = {
     const guest=this.getGuestSnapshot()||{version:5,checkedIds:[],preAdvisedIds:[],theme:'light'};
     applySnapshot(guest);
   },
-  hasMeaningfulData(s) { const q=normalize(s); return !!q && (q.theme==='dark'||q.activeDepartment==='EEE'||['CSE','EEE'].some(d=>q.departments[d].checkedIds.length||q.departments[d].preAdvisedIds.length||Object.keys(q.departments[d].electiveSelections).length>0||Object.keys(q.departments[d].openElectSelections).length>0)); }
+  hasMeaningfulData(s) { const q=normalize(s); return !!q && (q.theme==='dark'||q.activeDepartment==='EEE'||['CSE','EEE'].some(d=>q.departments[d].checkedIds.length||q.departments[d].preAdvisedIds.length||Object.keys(q.departments[d].electiveSelections).length>0||Object.keys(q.departments[d].openElectSelections).length>0||(q.departments[d].advisingSelections||[]).length>0)); }
 };
 loadProgress();
 if(!IS_HOSTED) byId('cloudAccount').hidden=true;
