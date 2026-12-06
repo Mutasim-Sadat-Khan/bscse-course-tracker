@@ -1,19 +1,20 @@
-<!doctype html>
-<html lang="en" data-theme="light">
+<!DOCTYPE html>
+
+<html data-theme="light" lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" id="siteThemeColor" content="#f5f8fc">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="ECE Course Tracker">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <meta name="description" content="NSU CSE and EEE 130-credit course tracker with Google sign-in, cloud/local auto-save, pre-advising, and PDF export.">
-  <title>NSU Online Course Tracker and Pre-Advising</title>
-  <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="light dark" name="color-scheme"/>
+<meta content="#f5f8fc" id="siteThemeColor" name="theme-color"/>
+<meta content="yes" name="apple-mobile-web-app-capable"/>
+<meta content="ECE Course Tracker" name="apple-mobile-web-app-title"/>
+<meta content="default" name="apple-mobile-web-app-status-bar-style"/>
+<link href="./manifest.webmanifest" rel="manifest"/>
+<link href="./icons/icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
+<link href="./icons/apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180"/>
+<meta content="NSU CSE and EEE 130-credit course tracker with Google sign-in, cloud/local auto-save, pre-advising, and PDF export." name="description"/>
+<title>NSU Online Course Tracker and Pre-Advising</title>
+<style>
     :root { --ink:#162132; --muted:#627085; --line:#d4dae2; --light:#f4f7fb; --deep:#175c3c; --green:#def4e4; --green-border:#95d7ab; --shadow:0 5px 28px rgba(30,44,59,.075); }
     * {box-sizing:border-box}
     html {scroll-behavior:smooth}
@@ -639,141 +640,146 @@
       .top-actions .install-app-icon{font-size:18px}
     }
     @media print{.install-app-btn,.install-help{display:none!important}}
+
+    .department-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .offered-courses-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;text-decoration:none;border:1px solid #176440;border-radius:9px;padding:10px 14px;background:#176440;color:#fff;font-size:13px;font-weight:750;transition:background .12s,transform .08s}
+    .offered-courses-link:hover{background:#0d4c31}
+    .offered-courses-link:focus-visible{outline:3px solid #69b89b;outline-offset:3px}
+    [data-theme="dark"] .offered-courses-link{background:#1d7650;border-color:#2d8d65;color:#fff}
+    [data-theme="dark"] .offered-courses-link:hover{background:#249060}
+    .department-bar #departmentSelect{flex:1;min-width:220px}
+    @media(max-width:650px){.department-bar{align-items:stretch}.offered-courses-link{width:100%}.department-bar #departmentSelect{width:100%}}
 </style>
 </head>
 <body>
 <main>
-  <div class="topline">
-    <div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
-    <div class="top-actions">
-      <span class="pill" id="trackerBadge">Offline course tracker</span>
-      <span class="developer-credit">Developed by Mutasim Sadat Khan</span>
-      <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" title="Toggle light or dark mode">
-        <span id="themeIcon" class="theme-icon" aria-hidden="true">☾</span>
-        <span id="themeLabel">Dark mode</span>
-        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-      </button>
-      <button type="button" id="installAppBtn" class="install-app-btn" title="Install this course tracker as an app" aria-label="Install course tracker app"><span aria-hidden="true" class="install-app-icon">↓</span><span class="install-app-caption">Install app</span></button>
-    </div>
-  </div>
-  <h1 id="courseHeading">Online Course Tracker and Pre-Advising</h1>
-  <p class="intro">Tick completed courses to track your credits and plan your next semester.</p>
-  <section class="department-bar" aria-labelledby="departmentTitle">
-    <div class="department-label-block">
-      <h2 class="department-title" id="departmentTitle">Department</h2>
-      <p class="department-help" id="departmentHint">Chose your department</p>
-    </div>
-    <select id="departmentSelect" aria-label="Choose course curriculum department" aria-describedby="departmentHint">
-      <option value="CSE">CSE — Computer Science &amp; Engineering</option>
-      <option value="EEE">EEE — Electrical &amp; Electronic Engineering</option>
-    </select>
-  </section>
-  <section id="cloudAccount" class="cloud-account" aria-label="Google account and cloud sync">
-    <div class="cloud-info">
-      <strong id="cloudHeading">Google cloud backup</strong>
-      <div class="sync-indicator" id="syncIndicator" data-state="checking" role="status" aria-live="polite" aria-atomic="true">
-        <span class="sync-led" aria-hidden="true"></span>
-        <span id="syncLabel">Checking connection…</span>
-        <span id="syncTime" class="sync-time"></span>
-      </div>
-      <span id="cloudStatus">Connecting to Firebase… (internet required for Google sign-in)</span>
-    </div>
-    <div class="cloud-actions">
-      <button type="button" id="googleSignIn" class="cloud-signin" disabled>Sign in with Google</button>
-      <button type="button" id="cloudSyncNow" hidden>↻ Sync now</button>
-      <button type="button" id="cloudCheckNow" hidden title="Manually refresh the live Google cloud connection">↓ Check updates</button>
-      <button type="button" id="googleSignOut" hidden>Sign out</button>
-    </div>
-  </section>
-  <div id="cloudConflict" class="cloud-conflict" hidden role="dialog" aria-modal="true" aria-labelledby="cloudConflictTitle">
-    <div class="cloud-dialog">
-      <h2 id="cloudConflictTitle">Choose your course progress</h2>
-      <p>This browser and your Google account contain different selections. Choose which version to keep. The other version will not be used for this account.</p>
-      <div class="cloud-choices">
-        <button type="button" id="chooseCloud" class="primary">Use Google cloud progress</button>
-        <button type="button" id="chooseLocal">Use this browser's progress</button>
-      </div>
-      <p class="cloud-subnote">Your original guest browser copy is kept separately. Cloud progress is private to your Google account.</p>
-    </div>
-  </div>
-
-  <section class="summary" aria-label="Your course progress">
-    <div class="metric primary"><span class="label">Completed credits</span><strong id="completedCredits">0</strong></div>
-    <div class="metric"><span class="label">Remaining credits</span><strong id="remainingCredits">130</strong></div>
-    <div class="metric"><span class="label">Courses finished</span><strong id="completedCourses">0 / 48</strong></div>
-    <div class="metric"><span class="label">Degree completed</span><strong id="percentage">0%</strong></div>
-  </section>
-  <div class="meter" role="progressbar" aria-label="Credit completion" aria-valuemin="0" aria-valuemax="130" aria-valuenow="0" id="progressTrack"><div id="progressFill"></div></div>
-  <div class="meter-caption"><span>Credit progress · 130-credit curriculum</span><span id="progressSummary">0 of 130 credits</span></div>
-
-  <section class="toolbar" aria-label="Saving and export options">
-    <div class="toolbar-actions">
-      <button class="primary" id="connectBtn" type="button">🔗 Enable auto-save</button>
-      <button id="changeFileBtn" type="button" hidden>📁 Choose another file</button>
-      <button id="saveBtn" type="button" hidden aria-hidden="true" tabindex="-1">💾 Save now</button>
-      <button id="exportJpegBtn" type="button" title="Download a long JPEG image containing your progress, course table and pre-advising plan">🖼️ Export as JPEG</button>
-      <!-- Optional backup action: remove hidden to show the button again. Script retained below. -->
-      <button id="downloadBtn" type="button" hidden title="Download an independent backup containing your current checkmarks and calculated credits">⬇ Download backup</button>
-      <button id="exportPdfBtn" type="button" title="Download a print-friendly A4 PDF containing your progress, course table and pre-advising plan">📄 Export as PDF</button>
-      <!-- Optional progress import: remove hidden to show the button again. Script retained below. -->
-      <button id="importBtn" type="button" hidden title="Restore completed courses from a previous BSCSE HTML tracker">↥ Import previous progress</button>
-      <input type="file" id="importInput" accept=".html,.htm,text/html" hidden>
-    </div>
-    <span id="saveState" class="save-state" aria-live="polite">Loading saved progress…</span>
-  </section>
-  <p class="save-guide" id="saveGuide"><strong>Auto-save:</strong> Changes save automatically. Enable file access when using the offline version. You can export a shareable JPEG or a print-friendly PDF any time.</p>
-
-  <div class="table-shell" role="region" aria-label="Semester-wise course list" tabindex="0">
-    <table id="courseTable">
-      <colgroup><col style="width:8%"><col style="width:43%"><col style="width:6%"><col style="width:11%"><col style="width:9%"><col style="width:16%"><col style="width:7%"></colgroup>
-      <thead><tr><th scope="col">SEM.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">COMPLETED</th><th scope="col">Cr/Sem.</th><th scope="col">PREREQUISITES</th><th scope="col">ADD COURSE</th></tr></thead>
-      <tbody id="courseRows"></tbody>
-      <tfoot><tr><td colspan="2" class="curriculum-total">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" title="Completed credits — sum of checked course credits">0</td><td colspan="4" class="footer-credit-label">← COMPLETED CREDITS</td></tr></tfoot>
-    </table>
-  </div>
-  <section id="preadvising" aria-label="Pre-advising course selection">
-    <div class="section-head">
-      <div><h2>Pre-Advising Course Selection</h2><p>Use the green + beside a course above to plan your next semester. Prerequisites must already be completed.</p></div>
-      <div class="plan-limit" id="planLimitLabel">Maximum 14 credits</div>
-    </div>
-    <div class="plan-summary">
-      <div class="plan-metric"><span id="planSelectedLabel">Selected</span> <strong id="plannedCredits">0 / 14</strong> credits</div>
-      <div class="plan-metric">Credits available <strong id="availableCredits">14</strong></div>
-      <span id="planMessage" class="plan-message" role="status" aria-live="polite">No courses added yet.</span>
-    </div>
-    <div class="table-shell" role="region" aria-label="Courses selected for pre-advising" tabindex="0">
-      <table id="planTable" class="plan-table">
-        <colgroup><col style="width:10%"><col style="width:61%"><col style="width:9%"><col style="width:12%"><col style="width:8%"></colgroup>
-        <thead><tr><th scope="col">SL.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">TYPE</th><th scope="col">REMOVE</th></tr></thead>
-        <tbody id="preAdvRows"></tbody>
-        <tfoot class="plan-footer"><tr><td colspan="2" id="planFooterLabel">TOTAL PRE-ADVISED CREDITS (MAXIMUM 14)</td><td id="planFooterCredits" class="total-number">0</td><td colspan="2" id="planFooterRemaining">14 credits available</td></tr></tfoot>
-      </table>
-    </div>
-    <div class="empty-plan" id="emptyPlan">No pre-advised courses yet. Add one using a green + icon above.</div>
-    <p class="planner-note">Maximum 14 credits, including retakes. CSE 498R (Internship) must be the only course in its semester and sets the plan limit to 1 credit. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
-  </section>
-  <p class="help" id="helpLocal">Offline progress saves into this HTML file after you grant file access. JPEG and PDF export remain available any time.</p>
-  <p class="help" id="helpHosted" hidden>Progress saves in this browser. <strong>Sign in with Google to sync across devices.</strong></p>
+<div class="topline">
+<div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
+<div class="top-actions">
+<span class="pill" id="trackerBadge">Offline course tracker</span>
+<span class="developer-credit">Developed by Mutasim Sadat Khan</span>
+<button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
+<span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span>
+<span id="themeLabel">Dark mode</span>
+<span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span>
+</button>
+<button aria-label="Install course tracker app" class="install-app-btn" id="installAppBtn" title="Install this course tracker as an app" type="button"><span aria-hidden="true" class="install-app-icon">↓</span><span class="install-app-caption">Install app</span></button>
+</div>
+</div>
+<h1 id="courseHeading">Online Course Tracker and Pre-Advising</h1>
+<p class="intro">Tick completed courses to track your credits and plan your next semester.</p>
+<section aria-labelledby="departmentTitle" class="department-bar"><a aria-label="View Spring 2027 offered courses" class="offered-courses-link" href="./offered-courses.html" id="viewOfferedCourses">View Offered Courses</a>
+<div class="department-label-block">
+<h2 class="department-title" id="departmentTitle">Department</h2>
+<p class="department-help" id="departmentHint">Chose your department</p>
+</div>
+<select aria-describedby="departmentHint" aria-label="Choose course curriculum department" id="departmentSelect">
+<option value="CSE">CSE — Computer Science &amp; Engineering</option>
+<option value="EEE">EEE — Electrical &amp; Electronic Engineering</option>
+</select>
+</section>
+<section aria-label="Google account and cloud sync" class="cloud-account" id="cloudAccount">
+<div class="cloud-info">
+<strong id="cloudHeading">Google cloud backup</strong>
+<div aria-atomic="true" aria-live="polite" class="sync-indicator" data-state="checking" id="syncIndicator" role="status">
+<span aria-hidden="true" class="sync-led"></span>
+<span id="syncLabel">Checking connection…</span>
+<span class="sync-time" id="syncTime"></span>
+</div>
+<span id="cloudStatus">Connecting to Firebase… (internet required for Google sign-in)</span>
+</div>
+<div class="cloud-actions">
+<button class="cloud-signin" disabled="" id="googleSignIn" type="button">Sign in with Google</button>
+<button hidden="" id="cloudSyncNow" type="button">↻ Sync now</button>
+<button hidden="" id="cloudCheckNow" title="Manually refresh the live Google cloud connection" type="button">↓ Check updates</button>
+<button hidden="" id="googleSignOut" type="button">Sign out</button>
+</div>
+</section>
+<div aria-labelledby="cloudConflictTitle" aria-modal="true" class="cloud-conflict" hidden="" id="cloudConflict" role="dialog">
+<div class="cloud-dialog">
+<h2 id="cloudConflictTitle">Choose your course progress</h2>
+<p>This browser and your Google account contain different selections. Choose which version to keep. The other version will not be used for this account.</p>
+<div class="cloud-choices">
+<button class="primary" id="chooseCloud" type="button">Use Google cloud progress</button>
+<button id="chooseLocal" type="button">Use this browser's progress</button>
+</div>
+<p class="cloud-subnote">Your original guest browser copy is kept separately. Cloud progress is private to your Google account.</p>
+</div>
+</div>
+<section aria-label="Your course progress" class="summary">
+<div class="metric primary"><span class="label">Completed credits</span><strong id="completedCredits">0</strong></div>
+<div class="metric"><span class="label">Remaining credits</span><strong id="remainingCredits">130</strong></div>
+<div class="metric"><span class="label">Courses finished</span><strong id="completedCourses">0 / 48</strong></div>
+<div class="metric"><span class="label">Degree completed</span><strong id="percentage">0%</strong></div>
+</section>
+<div aria-label="Credit completion" aria-valuemax="130" aria-valuemin="0" aria-valuenow="0" class="meter" id="progressTrack" role="progressbar"><div id="progressFill"></div></div>
+<div class="meter-caption"><span>Credit progress · 130-credit curriculum</span><span id="progressSummary">0 of 130 credits</span></div>
+<section aria-label="Saving and export options" class="toolbar">
+<div class="toolbar-actions">
+<button class="primary" id="connectBtn" type="button">🔗 Enable auto-save</button>
+<button hidden="" id="changeFileBtn" type="button">📁 Choose another file</button>
+<button aria-hidden="true" hidden="" id="saveBtn" tabindex="-1" type="button">💾 Save now</button>
+<button id="exportJpegBtn" title="Download a long JPEG image containing your progress, course table and pre-advising plan" type="button">🖼️ Export as JPEG</button>
+<!-- Optional backup action: remove hidden to show the button again. Script retained below. -->
+<button hidden="" id="downloadBtn" title="Download an independent backup containing your current checkmarks and calculated credits" type="button">⬇ Download backup</button>
+<button id="exportPdfBtn" title="Download a print-friendly A4 PDF containing your progress, course table and pre-advising plan" type="button">📄 Export as PDF</button>
+<!-- Optional progress import: remove hidden to show the button again. Script retained below. -->
+<button hidden="" id="importBtn" title="Restore completed courses from a previous BSCSE HTML tracker" type="button">↥ Import previous progress</button>
+<input accept=".html,.htm,text/html" hidden="" id="importInput" type="file"/>
+</div>
+<span aria-live="polite" class="save-state" id="saveState">Loading saved progress…</span>
+</section>
+<p class="save-guide" id="saveGuide"><strong>Auto-save:</strong> Changes save automatically. Enable file access when using the offline version. You can export a shareable JPEG or a print-friendly PDF any time.</p>
+<div aria-label="Semester-wise course list" class="table-shell" role="region" tabindex="0">
+<table id="courseTable">
+<colgroup><col style="width:8%"/><col style="width:43%"/><col style="width:6%"/><col style="width:11%"/><col style="width:9%"/><col style="width:16%"/><col style="width:7%"/></colgroup>
+<thead><tr><th scope="col">SEM.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">COMPLETED</th><th scope="col">Cr/Sem.</th><th scope="col">PREREQUISITES</th><th scope="col">ADD COURSE</th></tr></thead>
+<tbody id="courseRows"></tbody>
+<tfoot><tr><td class="curriculum-total" colspan="2">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" title="Completed credits — sum of checked course credits">0</td><td class="footer-credit-label" colspan="4">← COMPLETED CREDITS</td></tr></tfoot>
+</table>
+</div>
+<section aria-label="Pre-advising course selection" id="preadvising">
+<div class="section-head">
+<div><h2>Pre-Advising Course Selection</h2><p>Use the green + beside a course above to plan your next semester. Prerequisites must already be completed.</p></div>
+<div class="plan-limit" id="planLimitLabel">Maximum 14 credits</div>
+</div>
+<div class="plan-summary">
+<div class="plan-metric"><span id="planSelectedLabel">Selected</span> <strong id="plannedCredits">0 / 14</strong> credits</div>
+<div class="plan-metric">Credits available <strong id="availableCredits">14</strong></div>
+<span aria-live="polite" class="plan-message" id="planMessage" role="status">No courses added yet.</span>
+</div>
+<div aria-label="Courses selected for pre-advising" class="table-shell" role="region" tabindex="0">
+<table class="plan-table" id="planTable">
+<colgroup><col style="width:10%"/><col style="width:61%"/><col style="width:9%"/><col style="width:12%"/><col style="width:8%"/></colgroup>
+<thead><tr><th scope="col">SL.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">TYPE</th><th scope="col">REMOVE</th></tr></thead>
+<tbody id="preAdvRows"></tbody>
+<tfoot class="plan-footer"><tr><td colspan="2" id="planFooterLabel">TOTAL PRE-ADVISED CREDITS (MAXIMUM 14)</td><td class="total-number" id="planFooterCredits">0</td><td colspan="2" id="planFooterRemaining">14 credits available</td></tr></tfoot>
+</table>
+</div>
+<div class="empty-plan" id="emptyPlan">No pre-advised courses yet. Add one using a green + icon above.</div>
+<p class="planner-note">Maximum 14 credits, including retakes. CSE 498R (Internship) must be the only course in its semester and sets the plan limit to 1 credit. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
+</section>
+<p class="help" id="helpLocal">Offline progress saves into this HTML file after you grant file access. JPEG and PDF export remain available any time.</p>
+<p class="help" hidden="" id="helpHosted">Progress saves in this browser. <strong>Sign in with Google to sync across devices.</strong></p>
 <p class="footnote" id="curriculumFootnote">ECE Curriculum – Approved by UGC, March 2015 – Effective from Spring 2018</p>
 </main>
-<div id="openElectMenu" class="open-elect-menu" hidden role="dialog" aria-label="Search offered Open Elect courses">
-  <div class="open-elect-menu-head"><strong>Choose Open Elect</strong><button type="button" id="openElectClose" aria-label="Close Open Elect course search">×</button></div>
-  <div class="open-elect-search-wrap"><input id="openElectSearch" type="search" placeholder="Search course code or title…" autocomplete="off" spellcheck="false" aria-label="Search course code or title" aria-controls="openElectList" aria-activedescendant=""></div>
-  <div id="openElectList" class="open-elect-list" role="listbox" aria-label="Offered courses"></div>
-  <div class="open-elect-menu-foot"><span id="openElectCount"></span><button type="button" id="openElectClear">Clear selection</button></div>
-  <p class="open-elect-menu-note">Only 3-credit offered courses are listed. Courses completed in this department are disabled. Confirm Open Elect eligibility with your department.</p>
+<div aria-label="Search offered Open Elect courses" class="open-elect-menu" hidden="" id="openElectMenu" role="dialog">
+<div class="open-elect-menu-head"><strong>Choose Open Elect</strong><button aria-label="Close Open Elect course search" id="openElectClose" type="button">×</button></div>
+<div class="open-elect-search-wrap"><input aria-activedescendant="" aria-controls="openElectList" aria-label="Search course code or title" autocomplete="off" id="openElectSearch" placeholder="Search course code or title…" spellcheck="false" type="search"/></div>
+<div aria-label="Offered courses" class="open-elect-list" id="openElectList" role="listbox"></div>
+<div class="open-elect-menu-foot"><span id="openElectCount"></span><button id="openElectClear" type="button">Clear selection</button></div>
+<p class="open-elect-menu-note">Only 3-credit offered courses are listed. Courses completed in this department are disabled. Confirm Open Elect eligibility with your department.</p>
 </div>
-
-<div id="installHelp" class="install-help" hidden role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
-  <div class="install-dialog">
-    <button type="button" id="installHelpClose" class="install-dialog-close" aria-label="Close install instructions">×</button>
-    <h2 id="installHelpTitle">Install Course Tracker</h2>
-    <p id="installHelpText">Choose your browser's Install app or Add to Home Screen option.</p>
-    <p class="install-help-note">Your Google account keeps course progress synchronized across devices after you sign in.</p>
-    <button type="button" id="installHelpDone" class="primary">Got it</button>
-  </div>
+<div aria-labelledby="installHelpTitle" aria-modal="true" class="install-help" hidden="" id="installHelp" role="dialog">
+<div class="install-dialog">
+<button aria-label="Close install instructions" class="install-dialog-close" id="installHelpClose" type="button">×</button>
+<h2 id="installHelpTitle">Install Course Tracker</h2>
+<p id="installHelpText">Choose your browser's Install app or Add to Home Screen option.</p>
+<p class="install-help-note">Your Google account keeps course progress synchronized across devices after you sign in.</p>
+<button class="primary" id="installHelpDone" type="button">Got it</button>
 </div>
-<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+</div>
+<div aria-atomic="true" aria-live="polite" class="toast" id="toast" role="status"></div>
 <script id="embedded-state" type="application/json">{"version":4,"checkedIds":[],"preAdvisedIds":[],"theme":"light","totalCompletedCredits":0,"savedAt":null}</script>
 <script>
 'use strict';
@@ -1374,6 +1380,7 @@ function toast(message,kind='success') {
 }
 function applyTheme(mode) {
   theme=mode==='dark'?'dark':'light';
+  try{localStorage.setItem('nsu-course-tracker-theme',theme);}catch(_){}
   document.documentElement.dataset.theme=theme;
   const themeColor=document.getElementById('siteThemeColor');
   if(themeColor)themeColor.content=theme==='dark'?'#111c27':'#f5f8fc';
