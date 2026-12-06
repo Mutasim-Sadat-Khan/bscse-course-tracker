@@ -711,6 +711,68 @@
 }
 @media(prefers-reduced-motion:reduce){.plan-expand-toggle,.plan-expand-toggle span{transition:none}.plan-offered-wrap{animation:none}}
 </style>
+
+<style id="advising-selection-and-mobile-refinement">
+/* The nested catalogue is a compact sub-table on desktop and a true fit-to-screen card list on phones. */
+.plan-offered-scroll{overflow:visible!important;border-radius:10px;}
+.plan-offered-table{width:100%!important;min-width:0!important;table-layout:fixed!important;}
+.plan-offered-table th,.plan-offered-table td{padding:8px 9px!important;overflow-wrap:anywhere;}
+.plan-offered-table th:nth-child(1){width:9%}.plan-offered-table th:nth-child(2){width:13%}.plan-offered-table th:nth-child(3){width:31%}.plan-offered-table th:nth-child(4){width:16%}.plan-offered-table th:nth-child(5){width:9%}.plan-offered-table th:nth-child(6){width:12%}
+.offered-select-btn{border:1px solid #21865b;border-radius:7px;background:#e7f5ed;color:#176440;font:750 11px/1.2 system-ui,sans-serif;padding:6px 9px;cursor:pointer;white-space:nowrap;}
+.offered-select-btn.selected{background:#176b49;color:#fff;border-color:#176b49;}
+.plan-offered-table tr.is-advising-selected td{background:#e8f6ed!important;color:#183c2c!important;}
+[data-theme="dark"] .offered-select-btn{background:#1c3d30;color:#baf0d0;border-color:#478766;}
+[data-theme="dark"] .offered-select-btn.selected{background:#28764f;color:#fff;}
+[data-theme="dark"] .plan-offered-table tr.is-advising-selected td{background:#244936!important;color:#f0fff5!important;}
+.advising-selection-section{margin:18px 0 8px;border:1px solid var(--line,#cbd7d3);border-radius:12px;overflow:hidden;background:var(--panel,#fff);}
+.advising-selection-heading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:13px 15px;background:var(--surface,#edf4f0);}
+.advising-selection-heading h3{margin:0;font-size:18px;color:var(--text,#20352b);}
+.advising-selection-heading span{font:600 12px system-ui,sans-serif;color:var(--muted,#687a70);}
+.advising-selection-table-wrap{width:100%;overflow-x:auto;}
+.advising-selection-table{width:100%;border-collapse:collapse;table-layout:auto;font:12px/1.45 system-ui,sans-serif;}
+.advising-selection-table th{padding:9px 8px;text-align:left;background:#24483a;color:#fff;white-space:nowrap;}
+.advising-selection-table td{padding:9px 8px;border-top:1px solid var(--line,#d7e1dc);color:var(--text,#25382f);overflow-wrap:anywhere;}
+.advising-selection-table .advising-fees{min-width:55px;}
+.advising-selection-table .advising-remove-btn{width:27px!important;height:27px!important;}
+@media(max-width:650px){
+  #planTable{width:100%!important;min-width:0!important;table-layout:fixed!important;}
+  #planTable col:nth-child(1){width:7%!important}#planTable col:nth-child(2){width:49%!important}#planTable col:nth-child(3){width:8%!important}#planTable col:nth-child(4){width:15%!important}#planTable col:nth-child(5){width:21%!important}
+  #planTable td.plan-remove{padding-left:2px!important;padding-right:4px!important;}
+  #planTable .plan-row-actions{gap:3px!important;}
+  #planTable .plan-expand-toggle{width:25px!important;height:25px!important;min-width:25px!important;}
+  #planTable .circle-action.remove-course{width:25px!important;height:25px!important;min-width:25px!important;}
+  .plan-offered-wrap{padding:10px!important;}
+  .plan-offered-scroll{overflow:visible!important;border:0!important;background:transparent!important;}
+  .plan-offered-table,.plan-offered-table tbody{display:block!important;width:100%!important;}
+  .plan-offered-table thead{display:none!important;}
+  .plan-offered-table tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:0 9px;padding:9px 10px!important;margin:0 0 8px;border:1px solid #d4e0d9!important;border-radius:9px;background:#fff!important;}
+  .plan-offered-table td{display:flex!important;flex-direction:column;justify-content:center;min-width:0;padding:3px 2px!important;border:0!important;background:transparent!important;color:#263b31!important;font-size:12px!important;line-height:1.35;overflow-wrap:anywhere;}
+  .plan-offered-table td:nth-child(1)::before{content:none!important;}
+  .plan-offered-table td:nth-child(2)::before{content:"Faculty"}.plan-offered-table td:nth-child(3)::before{content:"Time"}.plan-offered-table td:nth-child(4)::before{content:"Room"}.plan-offered-table td:nth-child(5)::before{content:"Seats"}.plan-offered-table td:nth-child(6)::before{content:""}
+  .plan-offered-table td::before{display:block;margin-bottom:2px;color:#718478;font:800 9px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;overflow-wrap:normal;}
+  .plan-offered-table td:nth-child(1){font-size:15px!important;font-weight:800;grid-column:1;grid-row:1;align-items:flex-start;}
+  .plan-offered-table td:nth-child(2){grid-column:2;grid-row:1;}
+  .plan-offered-table td:nth-child(3){grid-column:1/-1;grid-row:2;}
+  .plan-offered-table td:nth-child(4){grid-column:1;grid-row:3;}
+  .plan-offered-table td:nth-child(5){grid-column:2;grid-row:3;}
+  .plan-offered-table td:nth-child(6){grid-column:3;grid-row:1 / span 3;align-items:flex-end;justify-content:center;}
+  .plan-offered-table td:nth-child(6) .offered-select-btn{white-space:normal;padding:7px 8px;}
+  [data-theme="dark"] .plan-offered-table tr{background:#1c2c3b!important;border-color:#405363!important;}
+  [data-theme="dark"] .plan-offered-table td{background:transparent!important;color:#e6eef5!important;}
+  [data-theme="dark"] .plan-offered-table td::before{color:#a9bbc8;}
+  .advising-selection-table{table-layout:fixed;font-size:10px;}
+  .advising-selection-table th,.advising-selection-table td{padding:7px 4px;font-size:10px;}
+  .advising-selection-table th:nth-child(1),.advising-selection-table td:nth-child(1){width:6%;}
+  .advising-selection-table th:nth-child(2),.advising-selection-table td:nth-child(2){width:16%;}
+  .advising-selection-table th:nth-child(3),.advising-selection-table td:nth-child(3){width:9%;}
+  .advising-selection-table th:nth-child(4),.advising-selection-table td:nth-child(4){width:12%;}
+  .advising-selection-table th:nth-child(5),.advising-selection-table td:nth-child(5){width:25%;}
+  .advising-selection-table th:nth-child(6),.advising-selection-table td:nth-child(6){width:13%;}
+  .advising-selection-table th:nth-child(7),.advising-selection-table td:nth-child(7){width:9%;}
+  .advising-selection-table th:nth-child(8),.advising-selection-table td:nth-child(8){width:10%;}
+}
+</style>
+
 </head>
 <body>
 <main>
@@ -818,6 +880,10 @@
 </table>
 </div>
 <div class="empty-plan" id="emptyPlan">No pre-advised courses yet. Add one using a green + icon above.</div>
+<section class="advising-selection-section" id="advisingSelectionSection" aria-labelledby="advisingSelectionTitle" hidden>
+  <div class="advising-selection-heading"><h3 id="advisingSelectionTitle">Advising Course Selection</h3><span>Selected offered sections</span></div>
+  <div class="advising-selection-table-wrap"><table class="advising-selection-table"><thead><tr><th>SL.</th><th>Course</th><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Fees</th><th>Remove</th></tr></thead><tbody id="advisingSelectionRows"></tbody></table></div>
+</section>
 <p class="planner-note">Maximum 14 credits, including retakes. CSE 498R (Internship) must be the only course in its semester and sets the plan limit to 1 credit. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
 </section>
 <p class="help" id="helpLocal">Offline progress saves into this HTML file after you grant file access. JPEG and PDF export remain available any time.</p>
@@ -1075,8 +1141,8 @@ function changeElectiveCourse(slot,code){
 let activeDepartment = 'CSE';
 let COURSES = CSE_COURSES;
 const departmentProgress = {
-  CSE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{}},
-  EEE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{}}
+  CSE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{},advisingSelections:[]},
+  EEE:{checkedIds:[],preAdvisedIds:[],electiveSelections:{},openElectSelections:{},advisingSelections:[]}
 };
 const TOTAL_CREDITS = 130;
 const byId = id => document.getElementById(id);
@@ -1088,6 +1154,7 @@ function isInternshipCourse(course){return !!course && /^CSE\s*498R\b/i.test(cou
 function hasInternshipPlanned(ids=preAdvisedIds){return ids.some(id=>isInternshipCourse(courseById.get(id)));}
 function planCreditLimit(ids=preAdvisedIds){return hasInternshipPlanned(ids)?1:STANDARD_PLAN_CREDIT_LIMIT;}
 let theme = document.documentElement.dataset.theme==='dark'?'dark':'light';
+const advisingSelections = []; // one chosen section per course, saved independently for CSE and EEE
 const DARK_COURSE_COLORS = {
   '#009C42':'#5AE39B', // green course labels
   '#7135A2':'#C9A4FF', // purple course labels
@@ -1114,7 +1181,7 @@ function setDepartmentCourseMaps(department) {
 }
 setDepartmentCourseMaps(activeDepartment);
 function captureActiveDepartment() {
-  departmentProgress[activeDepartment]={checkedIds:[...checkedIds].sort(),preAdvisedIds:[...preAdvisedIds],electiveSelections:{...electiveSelections},openElectSelections:{...openElectSelections}};
+  departmentProgress[activeDepartment]={checkedIds:[...checkedIds].sort(),preAdvisedIds:[...preAdvisedIds],electiveSelections:{...electiveSelections},openElectSelections:{...openElectSelections},advisingSelections:advisingSelections.map(x=>({...x}))};
 }
 function showDepartment(department) {
   closeOpenElectMenu();
@@ -1123,6 +1190,7 @@ function showDepartment(department) {
   const state=departmentProgress[activeDepartment];
   checkedIds.clear();for(const id of state.checkedIds)checkedIds.add(id);
   preAdvisedIds.splice(0,preAdvisedIds.length,...state.preAdvisedIds);
+  advisingSelections.splice(0,advisingSelections.length,...(state.advisingSelections||[]).map(x=>({...x})));
   for(const id of Object.keys(electiveSelections))delete electiveSelections[id];
   Object.assign(electiveSelections,state.electiveSelections||{});
   for(const id of Object.keys(openElectSelections))delete openElectSelections[id];
@@ -1245,7 +1313,36 @@ function renderOfferedSections(course,id){
   const code=offeredCodeForCourse(course);
   const matches=code?spring2027OfferedRows.filter(row=>String(row.Course||'').replace(/\s+/g,'').toUpperCase()===code):[];
   if(!matches.length)return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-empty">No Spring 2027 offered sections found${code?' for '+esc(code):' for this course'}.</div></td></tr>`;
-  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Seats</th></tr></thead><tbody>${matches.map(row=>`<tr><td>${esc(row.Section)}</td><td>${esc(row.Faculty)}</td><td>${esc(row.Time)}</td><td>${esc(row.Room)}</td><td>${esc(row['Seats Available'])}</td></tr>`).join('')}</tbody></table></div></div></td></tr>`;
+  const selected=advisingSelections.find(item=>item.courseCode===code);
+  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Seats</th><th>Select</th></tr></thead><tbody>${matches.map(row=>{
+    const section=String(row.Section??'');
+    const isSelected=!!selected&&selected.section===section;
+    return `<tr class="${isSelected?'is-advising-selected':''}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(row.Time)}</td><td>${esc(row.Room)}</td><td>${esc(row['Seats Available'])}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-pressed="${isSelected}">${isSelected?'Selected':'Select'}</button></td></tr>`;
+  }).join('')}</tbody></table></div></div></td></tr>`;
+}
+function renderAdvisingSelectionTable(){
+  const section=byId('advisingSelectionSection');
+  const body=byId('advisingSelectionRows');
+  if(!section||!body)return;
+  section.hidden=advisingSelections.length===0;
+  body.innerHTML=advisingSelections.map((item,index)=>`<tr>
+    <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}</td><td>${esc(item.section)}</td><td>${esc(item.faculty)}</td><td>${esc(item.time)}</td><td>${esc(item.room)}</td><td class="advising-fees">${esc(item.fees||'')}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
+  </tr>`).join('');
+}
+function selectOfferedSection(code,section){
+  const row=spring2027OfferedRows.find(item=>String(item.Course||'').replace(/\s+/g,'').toUpperCase()===code&&String(item.Section??'')===section);
+  if(!row)return;
+  const existing=advisingSelections.findIndex(item=>item.courseCode===code);
+  const item={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
+  if(existing>=0)advisingSelections.splice(existing,1,item);else advisingSelections.push(item);
+  revision++;renderPlanner();queueAutoSave();
+  announcePlan(`${code} section ${section} ${existing>=0?'updated':'added'} to Advising Course Selection.`,'success');
+}
+function removeAdvisingSelection(code){
+  const index=advisingSelections.findIndex(item=>item.courseCode===code);
+  if(index<0)return;
+  advisingSelections.splice(index,1);revision++;renderPlanner();queueAutoSave();
+  announcePlan(`${code} removed from Advising Course Selection.`,'success');
 }
 function renderPlanner(){
   const total=plannedCreditTotal();
@@ -1269,6 +1366,7 @@ function renderPlanner(){
     return `<tr data-id="${esc(id)}"><td class="plan-serial">${index+1}</td><td class="plan-course" style="${colorVars(c.courseColor)}"><span>${esc(displayCourseName(c))}</span></td><td class="plan-credit">${n(c.credits)}</td><td class="plan-type">${badges}</td><td class="plan-remove"><span class="plan-row-actions"><button class="circle-action remove-course" type="button" data-id="${esc(id)}" aria-label="Remove ${esc(displayCourseName(c).replace(/\s+/g,' '))} from pre-advising" title="Remove from pre-advising">×</button><button class="plan-expand-toggle" type="button" data-expand-id="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded?'Hide':'Show'} offered sections for ${esc(displayCourseName(c).replace(/\s+/g,' '))}" title="${expanded?'Hide':'Show'} offered sections"><span aria-hidden="true">⌄</span></button></span></td></tr>`+(expanded?renderOfferedSections(c,id):'');
   }).join('');
   updatePlusButtons();
+  renderAdvisingSelectionTable();
 }
 function addPreAdvisingCourse(id){
   const course=courseById.get(id);
@@ -1333,10 +1431,10 @@ function getSnapshot() {
   captureActiveDepartment();
   const cse=departmentProgress.CSE, eee=departmentProgress.EEE;
   return {
-    version:5, activeDepartment,
+    version:6, activeDepartment,
     departments:{
-      CSE:{checkedIds:[...cse.checkedIds].sort(),preAdvisedIds:[...cse.preAdvisedIds],electiveSelections:{...cse.electiveSelections},openElectSelections:{...cse.openElectSelections}},
-      EEE:{checkedIds:[...eee.checkedIds].sort(),preAdvisedIds:[...eee.preAdvisedIds],electiveSelections:{...eee.electiveSelections},openElectSelections:{...eee.openElectSelections}}
+      CSE:{checkedIds:[...cse.checkedIds].sort(),preAdvisedIds:[...cse.preAdvisedIds],electiveSelections:{...cse.electiveSelections},openElectSelections:{...cse.openElectSelections},advisingSelections:(cse.advisingSelections||[]).map(x=>({...x}))},
+      EEE:{checkedIds:[...eee.checkedIds].sort(),preAdvisedIds:[...eee.preAdvisedIds],electiveSelections:{...eee.electiveSelections},openElectSelections:{...eee.openElectSelections},advisingSelections:(eee.advisingSelections||[]).map(x=>({...x}))}
     },
     // Old app clients (version 4) can still read the CSE-only fields.
     checkedIds:[...cse.checkedIds].sort(),preAdvisedIds:[...cse.preAdvisedIds],
@@ -1385,17 +1483,29 @@ function normalizeDepartmentPart(department,part,oldVersion=5) {
   const openSlot=openElectSlot(department);
   const offered=part?.openElectSelections?.[openSlot];
   if(typeof offered==='string' && OPEN_ELECT_CATALOG_MAP.has(offered))openElect[openSlot]=offered;
-  return {checkedIds:[...selected].sort(),preAdvisedIds:planned,electiveSelections:electives,openElectSelections:openElect};
+  const validOffered = new Map();
+  for(const row of spring2027OfferedRows){
+    const code=String(row.Course||'').replace(/\s+/g,'').toUpperCase();
+    validOffered.set(code+'|'+String(row.Section||''),row);
+  }
+  const advising=[];
+  for(const item of (Array.isArray(part?.advisingSelections)?part.advisingSelections:[])){
+    const code=String(item?.courseCode||'').replace(/\s+/g,'').toUpperCase();
+    const row=validOffered.get(code+'|'+String(item?.section||''));
+    if(!row || advising.some(x=>x.courseCode===code))continue;
+    advising.push({courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''});
+  }
+  return {checkedIds:[...selected].sort(),preAdvisedIds:planned,electiveSelections:electives,openElectSelections:openElect,advisingSelections:advising};
 }
 
 function normalize(snapshot) {
-  if(!snapshot || ![1,2,3,4,5].includes(snapshot.version))return null;
+  if(!snapshot || ![1,2,3,4,5,6].includes(snapshot.version))return null;
   if(snapshot.version<5 && !Array.isArray(snapshot.checkedIds))return null;
-  const hasDepartments=snapshot.version===5 && snapshot.departments;
+  const hasDepartments=snapshot.version>=5 && snapshot.departments;
   const cse=normalizeDepartmentPart('CSE',hasDepartments?.CSE||snapshot,snapshot.version);
   const eee=normalizeDepartmentPart('EEE',hasDepartments?.EEE||null,5);
   return {
-    version:5,activeDepartment:snapshot.activeDepartment==='EEE'?'EEE':'CSE',
+    version:6,activeDepartment:snapshot.activeDepartment==='EEE'?'EEE':'CSE',
     departments:{CSE:cse,EEE:eee},checkedIds:cse.checkedIds,preAdvisedIds:cse.preAdvisedIds,
     theme:snapshot.theme==='dark'?'dark':'light',savedAt:snapshot.savedAt||null
   };
@@ -1411,6 +1521,7 @@ function sameSelection(a,b) {
     }
     if(electiveSlots(department).some(id=>(p.electiveSelections[id]||'')!==(q.electiveSelections[id]||'')))return false;
     if((p.openElectSelections[openElectSlot(department)]||'')!==(q.openElectSelections[openElectSlot(department)]||''))return false;
+    if(JSON.stringify(p.advisingSelections||[])!==JSON.stringify(q.advisingSelections||[]))return false;
   }
   return true;
 }
@@ -1420,7 +1531,7 @@ function hasChanges() {
   if(savedSnapshot)return !sameSelection(current,savedSnapshot);
   return current.activeDepartment!=='CSE'||current.theme==='dark'||
     ['CSE','EEE'].some(dep=>current.departments[dep].checkedIds.length>0||current.departments[dep].preAdvisedIds.length>0)||
-    ['CSE','EEE'].some(dep=>Object.keys(current.departments[dep].electiveSelections).length>0||Object.keys(current.departments[dep].openElectSelections).length>0);
+    ['CSE','EEE'].some(dep=>Object.keys(current.departments[dep].electiveSelections).length>0||Object.keys(current.departments[dep].openElectSelections).length>0||current.departments[dep].advisingSelections.length>0);
 }
 function applySnapshot(snapshot,markAsSaved=true) {
   const normalized=normalize(snapshot);
@@ -1429,7 +1540,8 @@ function applySnapshot(snapshot,markAsSaved=true) {
     checkedIds:[...normalized.departments[dep].checkedIds],
     preAdvisedIds:[...normalized.departments[dep].preAdvisedIds],
     electiveSelections:{...normalized.departments[dep].electiveSelections},
-    openElectSelections:{...normalized.departments[dep].openElectSelections}
+    openElectSelections:{...normalized.departments[dep].openElectSelections},
+    advisingSelections:(normalized.departments[dep].advisingSelections||[]).map(x=>({...x}))
   };
   applyTheme(normalized.theme);
   showDepartment(normalized.activeDepartment);
@@ -1966,10 +2078,16 @@ byId('courseRows').addEventListener('click',event=>{
   }
 });
 byId('preAdvRows').addEventListener('click',event=>{
+  const selectButton=event.target.closest('button[data-select-offered]');
+  if(selectButton){selectOfferedSection(selectButton.dataset.courseCode,selectButton.dataset.section);return;}
   const expander=event.target.closest('button[data-expand-id]');
   if(expander){const id=expander.dataset.expandId;if(expandedPreAdvCourses.has(id))expandedPreAdvCourses.delete(id);else expandedPreAdvCourses.add(id);renderPlanner();return;}
   const button=event.target.closest('button.remove-course');
   if(button) removePreAdvisingCourse(button.dataset.id);
+});
+byId('advisingSelectionRows').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-remove-advising]');
+  if(button)removeAdvisingSelection(button.dataset.removeAdvising);
 });
 
 // Progressive Web App installation. Browsers decide when their native install
