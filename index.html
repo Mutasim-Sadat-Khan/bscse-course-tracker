@@ -3904,6 +3904,40 @@ onAuthStateChanged(auth,user=>{
 }
 </style>
 
+
+<style id="offered-sections-portrait-keep-real-table">
+/* Portrait phones: preserve the same four-column table used in landscape. */
+@media screen and (max-width:650px) and (orientation:portrait){
+  #planTable .plan-offered-detail>td{display:table-cell!important;padding:0!important;width:100%!important;}
+  #planTable .plan-offered-wrap{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:8px!important;}
+  #planTable .plan-offered-title{font-size:13px!important;line-height:1.35!important;margin:0 0 8px!important;}
+  #planTable .plan-offered-scroll{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;border-radius:8px!important;}
+  #planTable .plan-offered-table{display:table!important;box-sizing:border-box!important;width:100%!important;min-width:330px!important;max-width:none!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:0!important;border:1px solid #435568!important;border-radius:8px!important;overflow:hidden!important;background:transparent!important;}
+  #planTable .plan-offered-table thead{display:table-header-group!important;}
+  #planTable .plan-offered-table tbody{display:table-row-group!important;width:auto!important;}
+  #planTable .plan-offered-table thead tr,#planTable .plan-offered-table tbody tr{display:table-row!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:visible!important;}
+  #planTable .plan-offered-table th,#planTable .plan-offered-table td{display:table-cell!important;box-sizing:border-box!important;min-width:0!important;max-width:none!important;padding:8px 5px!important;border:0!important;border-right:1px solid rgba(130,150,170,.28)!important;border-bottom:1px solid rgba(130,150,170,.28)!important;border-radius:0!important;vertical-align:middle!important;font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;}
+  #planTable .plan-offered-table th{display:table-cell!important;background:#344456!important;color:#f1f5f9!important;font-size:10px!important;font-weight:800!important;text-align:left!important;}
+  #planTable .plan-offered-table th:nth-child(1),#planTable .plan-offered-table td:nth-child(1){width:14%!important;text-align:left!important;}
+  #planTable .plan-offered-table th:nth-child(2),#planTable .plan-offered-table td:nth-child(2){width:19%!important;text-align:left!important;}
+  #planTable .plan-offered-table th:nth-child(3),#planTable .plan-offered-table td:nth-child(3){width:49%!important;text-align:left!important;font-variant-numeric:tabular-nums!important;}
+  #planTable .plan-offered-table th:nth-child(4),#planTable .plan-offered-table td:nth-child(4){width:18%!important;text-align:center!important;border-right:0!important;}
+  #planTable .plan-offered-table tbody td{background:#e8edf2!important;color:#26384b!important;font-size:11px!important;}
+  #planTable .plan-offered-table tbody tr:nth-child(even) td{background:#dce4ec!important;}
+  #planTable .plan-offered-table tbody td::before{content:none!important;display:none!important;}
+  #planTable .plan-offered-table .offered-select-btn{display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;width:29px!important;height:29px!important;min-width:29px!important;max-width:29px!important;padding:0!important;margin:0 auto!important;border-radius:50%!important;font-size:21px!important;line-height:1!important;}
+  #planTable .plan-offered-table tbody tr.is-advising-selected td{background:#ccebd7!important;color:#155b36!important;}
+  #planTable .plan-offered-table tbody tr.is-advising-conflict td{background:#f3d6d8!important;color:#842a2a!important;}
+  #planTable .plan-offered-table tbody tr.is-advising-unknown td{background:#f3e8c9!important;color:#76551a!important;}
+  [data-theme="dark"] #planTable .plan-offered-table{border-color:#435568!important;}
+  [data-theme="dark"] #planTable .plan-offered-table th{background:#344456!important;color:#f1f5f9!important;}
+  [data-theme="dark"] #planTable .plan-offered-table tbody td,[data-theme="dark"] #planTable .plan-offered-table tbody tr:nth-child(even) td{background:#2c3b4b!important;color:#eaf1f8!important;}
+  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-selected td{background:#244936!important;color:#eafff1!important;}
+  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-conflict td{background:#542b32!important;color:#ffe8e9!important;}
+  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-unknown td{background:#4b3d22!important;color:#fff0c9!important;}
+}
+</style>
+
 </body>
 </html>
 
