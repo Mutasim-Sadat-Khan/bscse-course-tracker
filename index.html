@@ -3938,6 +3938,84 @@ onAuthStateChanged(auth,user=>{
 }
 </style>
 
+
+<style id="portrait-offered-table-final-fix">
+/* Final portrait override: keep the nested catalogue as a genuine 4-column table. */
+@media screen and (max-width:650px) and (orientation:portrait){
+  #planTable tr.plan-offered-detail > td{
+    display:table-cell!important; width:auto!important; padding:0!important;
+    vertical-align:top!important; overflow:visible!important;
+  }
+  #planTable tr.plan-offered-detail .plan-offered-wrap{
+    display:block!important; box-sizing:border-box!important; width:100%!important;
+    max-width:100%!important; min-width:0!important; padding:8px!important;
+    overflow:hidden!important;
+  }
+  #planTable tr.plan-offered-detail .plan-offered-scroll{
+    display:block!important; box-sizing:border-box!important; width:100%!important;
+    max-width:100%!important; min-width:0!important; overflow:hidden!important;
+    border:1px solid #435568!important; border-radius:8px!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table{
+    display:table!important; box-sizing:border-box!important; width:100%!important;
+    min-width:0!important; max-width:100%!important; table-layout:fixed!important;
+    border-collapse:collapse!important; border-spacing:0!important; margin:0!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table thead{display:table-header-group!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody{display:table-row-group!important; width:auto!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table thead tr,
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr{
+    display:table-row!important; width:auto!important; margin:0!important; padding:0!important;
+    border:0!important; border-radius:0!important; transform:none!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table th,
+  #planTable tr.plan-offered-detail table.plan-offered-table td{
+    display:table-cell!important; box-sizing:border-box!important; min-width:0!important;
+    max-width:none!important; padding:8px 5px!important; margin:0!important;
+    border:0!important; border-right:1px solid rgba(130,150,170,.35)!important;
+    border-bottom:1px solid rgba(130,150,170,.35)!important; border-radius:0!important;
+    vertical-align:middle!important; text-align:left!important; white-space:normal!important;
+    word-break:normal!important; overflow-wrap:normal!important; writing-mode:horizontal-tb!important;
+    float:none!important; position:static!important; transform:none!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(1),
+  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(1){width:16%!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(2),
+  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(2){width:22%!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(3),
+  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(3){width:44%!important; font-variant-numeric:tabular-nums!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(4),
+  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(4){width:18%!important; text-align:center!important; border-right:0!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table th{
+    background:#344456!important; color:#f1f5f9!important; font-size:10px!important;
+    font-weight:800!important; line-height:1.25!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody td{
+    background:#2c3b4b!important; color:#eaf1f8!important; font-size:11px!important;
+    line-height:1.4!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr:nth-child(even) td{
+    background:#344657!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody td::before{display:none!important;content:none!important;}
+  #planTable tr.plan-offered-detail table.plan-offered-table .offered-select-btn{
+    display:inline-grid!important; place-items:center!important; box-sizing:border-box!important;
+    width:29px!important; height:29px!important; min-width:29px!important; max-width:29px!important;
+    padding:0!important; margin:0 auto!important; border-radius:50%!important;
+    font-size:21px!important; line-height:1!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-selected td{
+    background:#244936!important; color:#eafff1!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-conflict td{
+    background:#542b32!important; color:#ffe8e9!important;
+  }
+  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-unknown td{
+    background:#4b3d22!important; color:#fff0c9!important;
+  }
+}
+</style>
+
 </body>
 </html>
 
