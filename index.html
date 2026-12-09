@@ -1388,6 +1388,37 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
   </div>
 </section>
+
+<section class="bus-schedule-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
+  <div class="bus-schedule-heading">
+    <div>
+      <h3 id="busScheduleTitle">Bus Schedules</h3>
+      <p>Choose your NSU bus route and pickup stoppage. Timings are matched automatically to your selected class sections.</p>
+    </div>
+  </div>
+  <div class="bus-schedule-controls">
+    <label>Bus route
+      <select id="busRouteSelect">
+        <option value="1">Route 01 · Uttara</option>
+        <option value="2">Route 02 · Mirpur</option>
+        <option value="3">Route 03 · Mohammadpur</option>
+        <option value="4">Route 04 · Dhanmondi</option>
+        <option value="5">Route 05 · Azimpur</option>
+        <option value="6">Route 06 · Khilgaon</option>
+      </select>
+    </label>
+    <label>Pickup stoppage
+      <select id="busStopSelect"></select>
+    </label>
+  </div>
+  <div class="bus-schedule-table-wrap">
+    <table class="bus-schedule-table">
+      <thead><tr><th>Day</th><th>Class schedule</th><th>Pickup at your stop</th><th>Arrival at NSU</th><th>Return bus from NSU</th></tr></thead>
+      <tbody id="busScheduleRows"><tr><td colspan="5">Select offered sections to calculate your bus schedule.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="bus-schedule-note" id="busScheduleNote">The return PDF lists departure times from NSU, not arrival times at individual stoppages. All timings are approximate and subject to NSU authority changes.</p>
+</section>
 <p class="planner-note">Maximum 14 credits, including retakes. CSE 498R and EEE 498R are ordinary 1-credit courses and may be taken alongside other courses. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
 </section>
 <p class="help" id="helpLocal">Offline progress saves into this HTML file after you grant file access. JPEG and PDF export remain available any time.</p>
@@ -1892,6 +1923,115 @@ function removeAdvisingSelection(code){
   advisingSelections.splice(index,1);revision++;renderPlanner();queueAutoSave();
   announcePlan(`${code} removed from Advising Course Selection.`,'success');
 }
+
+const NSU_BUS_ROUTES = {
+  1:{name:'Uttara',stops:['Abdullahpur (Polwel Market)','House Building (Janata Bank)','Azampur (Uttara East Thana)','Jashimuddin (Foot Over Bridge)','Airport (Traffic Police Box)'],services:[
+    {pickup:['6:55 AM','7:00 AM','7:05 AM','7:10 AM','7:15 AM'],arrival:'7:40 AM'},
+    {pickup:['1:00 PM','1:05 PM','1:10 PM','1:15 PM','1:20 PM'],arrival:'1:45 PM'},
+    {pickup:['4:00 PM','4:05 PM','4:10 PM','4:15 PM','4:25 PM'],arrival:'5:20 PM'}
+  ],returns:['11:20 AM','2:40 PM','6:30 PM']},
+  2:{name:'Mirpur',stops:['Bangla College (Foot Over Bridge)','Mirpur-1 (New Market)','Mirpur-2 (National Bangla High School)','Mirpur-10 (Metro Rail Station)','Mirpur-11 (Metro Rail Station)','Mirpur-12 (CNG Station / Mirpur Ceramic)','ECB Square Jatri Chawni / Foot Over Bridge'],services:[
+    {pickup:['6:35 AM','6:40 AM','6:45 AM','6:50 AM','6:55 AM','7:00 AM','7:10 AM'],arrival:'7:40 AM'},
+    {pickup:['12:50 PM','1:00 PM','1:05 PM','1:10 PM','1:15 PM','1:25 PM','1:35 PM'],arrival:'2:20 PM'},
+    {pickup:['4:10 PM','4:20 PM','4:30 PM','4:40 PM','4:45 PM','4:55 PM','5:05 PM'],arrival:'5:50 PM'}
+  ],returns:['11:20 AM','2:40 PM','6:30 PM','10:20 PM']},
+  3:{name:'Mohammadpur',stops:['Mohammadpur (Japan Garden City)','Opposite of Suchana Community Center (Probal Housing)','Shyamoli Bus Stand (Hotel Mohammadia)','Agargaon Metro Rail Station','BAF Shaheen College','Banani Rail Station'],services:[
+    {pickup:['6:30 AM','6:35 AM','6:40 AM','6:50 AM','7:00 AM','7:10 AM'],arrival:'7:40 AM'},
+    {pickup:['12:30 PM','12:35 PM','12:40 PM','12:50 PM','1:00 PM','1:10 PM'],arrival:'2:20 PM'},
+    {pickup:['4:15 PM','4:20 PM','4:25 PM','4:35 PM','4:45 PM','4:55 PM'],arrival:'5:45 PM'}
+  ],returns:['11:20 AM','2:40 PM','6:30 PM','10:20 PM']},
+  4:{name:'Dhanmondi',stops:['Jigatola Bus Stand (Japan Bangladesh Hospital)','Dhanmondi-27 (Rapa Plaza)','Khamarbari Mor','Mohakhali Flyover (Banani End Point)'],services:[
+    {pickup:['6:30 AM','6:40 AM','6:45 AM','7:00 AM'],arrival:'7:40 AM'},
+    {pickup:['12:40 PM','12:55 PM','1:00 PM','1:20 PM'],arrival:'2:20 PM'},
+    {pickup:['4:10 PM','4:25 PM','4:35 PM','4:55 PM'],arrival:'5:30 PM'}
+  ],returns:['11:20 AM','2:40 PM','6:30 PM']},
+  5:{name:'Azimpur',stops:['Azimpur (Matri Sadan Hospital)','Katabon Bus Stand','Bangla Motor (Pharmacy Council Office)','Mogbazar (NCC Bank)','Gulshan Niketon Gate-1 (Jatri Chawni)'],services:[
+    {pickup:['6:30 AM','6:40 AM','6:45 AM','6:50 AM','7:00 AM'],arrival:'7:40 AM'},
+    {pickup:['12:40 PM','12:55 PM','1:05 PM','1:20 PM','1:30 PM'],arrival:'1:50 PM'},
+    {pickup:['4:40 PM','4:50 PM','5:05 PM','5:20 PM','5:40 PM'],arrival:'6:50 PM'}
+  ],returns:['11:20 AM','2:40 PM']},
+  6:{name:'Khilgaon',stops:['Notre Dame College','Rajarbag Bus Stand','Malibag (Abul Hotel)','Rampura Bridge (opposite BTV)'],services:[
+    {pickup:['6:30 AM','6:35 AM','6:40 AM','6:45 AM'],arrival:'7:40 AM'},
+    {pickup:['12:40 PM','12:50 PM','1:00 PM','1:05 PM'],arrival:'2:20 PM'},
+    {pickup:['4:35 PM','4:45 PM','5:05 PM','5:10 PM'],arrival:'6:50 PM'}
+  ],returns:['11:20 AM','2:40 PM']}
+};
+const NSU_BUS_DAYS=[['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday'],['A','Saturday']];
+const NSU_BUS_PREF_KEY='nsu-course-tracker-bus-preference-v1';
+function readBusPreference(){
+  try{const value=JSON.parse(localStorage.getItem(NSU_BUS_PREF_KEY)||'null');return {route:String(value?.route||'1'),stop:Number(value?.stop)||0};}
+  catch(_){return {route:'1',stop:0};}
+}
+let busPreference=readBusPreference();
+function busClockMinutes(value){
+  const match=String(value||'').trim().match(/^(\d{1,2}):(\d{2})\s*([AP])M$/i);
+  if(!match)return null;
+  let hour=Number(match[1])%12;if(match[3].toUpperCase()==='P')hour+=12;
+  return hour*60+Number(match[2]);
+}
+function renderBusSchedule(){
+  const routeSelect=byId('busRouteSelect'),stopSelect=byId('busStopSelect'),body=byId('busScheduleRows');
+  if(!routeSelect||!stopSelect||!body)return;
+  if(!NSU_BUS_ROUTES[busPreference.route])busPreference.route='1';
+  const route=NSU_BUS_ROUTES[busPreference.route];
+  routeSelect.value=busPreference.route;
+  if(busPreference.stop<0||busPreference.stop>=route.stops.length)busPreference.stop=0;
+  stopSelect.innerHTML=route.stops.map((name,index)=>`<option value="${index}">${esc(name)}</option>`).join('');
+  stopSelect.value=String(busPreference.stop);
+  if(!advisingSelections.length){
+    body.innerHTML='<tr><td colspan="5">Select your offered course sections above. Your weekly bus schedule will be calculated automatically from those class times.</td></tr>';
+    return;
+  }
+  const byDay=new Map();
+  const unsupported=[];
+  for(const item of advisingSelections){
+    const parsed=parseOfferedSchedule(item.time);
+    if(!parsed){unsupported.push(item.courseCode);continue;}
+    for(const day of parsed.days){
+      if(!byDay.has(day))byDay.set(day,[]);
+      byDay.get(day).push({courseCode:item.courseCode,time:item.time,start:parsed.start,end:parsed.end});
+    }
+  }
+  const orderedDays=NSU_BUS_DAYS.filter(([code])=>byDay.has(code));
+  if(!orderedDays.length){
+    body.innerHTML='<tr><td colspan="5">The selected sections do not contain supported class-day/time information, so bus times cannot be calculated.</td></tr>';
+    return;
+  }
+  const stopIndex=busPreference.stop;
+  const rows=orderedDays.map(([dayCode,dayName])=>{
+    const classes=byDay.get(dayCode).sort((a,b)=>a.start-b.start);
+    const firstStart=Math.min(...classes.map(x=>x.start));
+    const lastEnd=Math.max(...classes.map(x=>x.end));
+    // Choose the latest-arriving inbound service that still reaches NSU by the first class.
+    const inbound=route.services.map(service=>({service,arrival:busClockMinutes(service.arrival)}))
+      .filter(x=>x.arrival!==null&&x.arrival<=firstStart)
+      .sort((a,b)=>b.arrival-a.arrival)[0];
+    // Choose the first scheduled NSU departure at or after the day's final class.
+    const returnBus=route.returns.map(time=>({time,minutes:busClockMinutes(time)}))
+      .filter(x=>x.minutes!==null&&x.minutes>=lastEnd)
+      .sort((a,b)=>a.minutes-b.minutes)[0];
+    const classHtml=classes.map(c=>`<span><strong>${esc(c.courseCode)}</strong> · ${esc(c.time.replace(/^[A-Z]+\s*/,''))}</span>`).join('');
+    const pickup=inbound?inbound.service.pickup[stopIndex]:'No suitable bus';
+    const arrival=inbound?inbound.service.arrival:'—';
+    const returnText=returnBus?returnBus.time+' · from NSU':'No later return listed';
+    return `<tr>
+      <td>${dayName}</td>
+      <td class="bus-class-list">${classHtml}</td>
+      <td class="${inbound?'bus-good':'bus-unavailable'}">${esc(pickup)}</td>
+      <td class="${inbound?'bus-good':'bus-unavailable'}">${esc(arrival)}</td>
+      <td class="${returnBus?'bus-good':'bus-unavailable'}">${esc(returnText)}</td>
+    </tr>`;
+  });
+  body.innerHTML=rows.join('');
+  const warning=unsupported.length?` Class time unavailable for: ${[...new Set(unsupported)].join(', ')}.`:'';
+  const note=byId('busScheduleNote');
+  if(note)note.textContent=`Route ${String(busPreference.route).padStart(2,'0')} · ${route.name} · Pickup stop: ${route.stops[stopIndex]}. The planner chooses the latest bus arrival that is not later than your first class, and the first NSU return departure at or after your last class. Return stoppage arrival times are not provided in the PDF. All timings are approximate and subject to NSU authority changes.${warning}`;
+}
+function saveBusPreference(){
+  try{localStorage.setItem(NSU_BUS_PREF_KEY,JSON.stringify(busPreference));}catch(_){}
+  renderBusSchedule();
+}
+
 function renderPlanner(animateExpandedId=null){
   const total=plannedCreditTotal();
   const limit=planCreditLimit();
@@ -1914,6 +2054,7 @@ function renderPlanner(animateExpandedId=null){
   }).join('');
   updatePlusButtons();
   renderAdvisingSelectionTable();
+  renderBusSchedule();
 }
 function addPreAdvisingCourse(id){
   const course=courseById.get(id);
@@ -3918,6 +4059,16 @@ onAuthStateChanged(auth,user=>{
     buttons();
   }
 },error=>{status('Authentication unavailable: '+errMsg(error),'error');buttons();});
+
+byId('busRouteSelect')?.addEventListener('change',event=>{
+  busPreference.route=String(event.target.value||'1');
+  busPreference.stop=0;
+  saveBusPreference();
+});
+byId('busStopSelect')?.addEventListener('change',event=>{
+  busPreference.stop=Number(event.target.value)||0;
+  saveBusPreference();
+});
 </script>
 
 <style id="advising-mobile-layout-and-offered-columns-fix">
@@ -4030,6 +4181,34 @@ onAuthStateChanged(auth,user=>{
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5){background:#203f32!important;border-color:#38664e!important;color:#eafff1!important;}
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5)::before{color:#b6d9c4!important;}
 }
+</style>
+
+
+<style id="bus-schedule-styles">
+.bus-schedule-section{margin:22px 0 18px;padding:20px;border:1px solid var(--border,#d9e2ec);border-radius:16px;background:var(--card,#fff);color:var(--text,#182432);box-shadow:0 5px 18px rgba(24,45,66,.06)}
+.bus-schedule-heading h3{margin:0;font-size:clamp(19px,2vw,23px);font-weight:850}
+.bus-schedule-heading p{margin:6px 0 0;color:var(--muted,#68788a);font-size:13px;line-height:1.5}
+.bus-schedule-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.bus-schedule-controls label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;color:var(--muted,#68788a)}
+.bus-schedule-controls select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--border,#cbd5e1);border-radius:10px;background:var(--input-bg,#fff);color:var(--text,#182432);font:650 14px system-ui,sans-serif}
+.bus-schedule-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border,#d9e2ec);border-radius:11px}
+.bus-schedule-table{width:100%;min-width:680px;border-collapse:collapse;font:13px/1.45 system-ui,sans-serif}
+.bus-schedule-table th,.bus-schedule-table td{padding:11px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border,#e2e8f0)}
+.bus-schedule-table th{background:var(--surface,#f1f5f9);color:var(--muted,#526174);font-size:10px;font-weight:850;letter-spacing:.055em;text-transform:uppercase}
+.bus-schedule-table tbody tr:last-child td{border-bottom:0}
+.bus-schedule-table td:first-child{font-weight:850;white-space:nowrap}
+.bus-schedule-table .bus-good{color:#147343;font-weight:800;white-space:nowrap}
+.bus-schedule-table .bus-unavailable{color:#b45309;font-weight:750}
+.bus-schedule-table .bus-class-list{min-width:180px}
+.bus-schedule-table .bus-class-list span{display:block;margin:0 0 4px}
+.bus-schedule-note{margin:11px 0 0;color:var(--muted,#68788a);font-size:11px;line-height:1.55}
+[data-theme="dark"] .bus-schedule-section{background:#1b2836;border-color:#344657;color:#e8eef5}
+[data-theme="dark"] .bus-schedule-controls select{background:#14202c;border-color:#405365;color:#e8eef5}
+[data-theme="dark"] .bus-schedule-table-wrap{border-color:#344657}
+[data-theme="dark"] .bus-schedule-table th{background:#263748;color:#b8c7d6}
+[data-theme="dark"] .bus-schedule-table td{border-color:#344657}
+[data-theme="dark"] .bus-schedule-table .bus-good{color:#7ee0a9}
+@media(max-width:650px){.bus-schedule-section{padding:14px;margin:16px 0}.bus-schedule-controls{grid-template-columns:1fr;gap:10px}.bus-schedule-table{min-width:650px}}
 </style>
 
 </body>
