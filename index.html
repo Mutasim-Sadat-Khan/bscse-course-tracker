@@ -880,7 +880,6 @@
 .advising-selection-table td{background:var(--adv-cell)!important;color:var(--adv-text)!important;border:0!important;border-bottom:1px solid var(--adv-border)!important;border-right:1px solid var(--adv-border)!important;padding:11px 10px!important;font:500 13px/1.45 system-ui,sans-serif!important;overflow-wrap:anywhere!important;word-break:normal!important;}
 .advising-selection-table th:last-child,.advising-selection-table td:last-child{border-right:0!important;}
 .advising-selection-table tbody tr:last-child td{border-bottom:0!important;}
-.advising-selection-table tbody tr:hover td{background:#f6fafb!important;}
 .advising-selection-table th:nth-child(1){width:5%!important}.advising-selection-table th:nth-child(2){width:13%!important}.advising-selection-table th:nth-child(3){width:8%!important}.advising-selection-table th:nth-child(4){width:11%!important}.advising-selection-table th:nth-child(5){width:24%!important}.advising-selection-table th:nth-child(6){width:13%!important}.advising-selection-table th:nth-child(7){width:10%!important}.advising-selection-table th:nth-child(8){width:9%!important}
 .advising-selection-table .advising-remove-btn{display:inline-grid!important;place-items:center!important;width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#cc4147!important;color:#fff!important;font:700 21px/1 system-ui,sans-serif!important;box-shadow:0 2px 6px rgba(0,0,0,.15)!important;}
 .advising-selection-table .advising-remove-btn:hover{background:#a6252d!important;}
@@ -894,7 +893,7 @@
 [data-theme="dark"] .advising-selection-heading span{color:#acbace!important;}
 [data-theme="dark"] .advising-selection-table th{border-bottom-color:#516270!important;border-right-color:#3d4d5c!important;}
 [data-theme="dark"] .advising-selection-table td{border-bottom-color:#3d4d5c!important;border-right-color:#3d4d5c!important;}
-[data-theme="dark"] .advising-selection-table tbody tr:hover td{background:#273a48!important;}
+[data-theme="dark"]
 /* Keep the nested offered-section table visually integrated in both themes. */
 .plan-offered-wrap{background:#f4f7fb!important;border:1px solid #d4dae2!important;border-radius:10px!important;padding:12px!important;}
 .plan-offered-title{color:#183e2c!important;font-weight:800!important;}
@@ -917,8 +916,8 @@
   .advising-selection-table tbody td::before{display:block!important;margin:0 0 3px!important;color:var(--adv-muted)!important;font:800 9px/1.2 system-ui,sans-serif!important;text-transform:uppercase!important;letter-spacing:.055em!important;}
   .advising-selection-table tbody td:nth-child(1){grid-column:1!important;grid-row:1!important;}
   .advising-selection-table tbody td:nth-child(2){grid-column:1!important;grid-row:2!important;}
-  .advising-selection-table tbody td:nth-child(3){grid-column:2!important;grid-row:2!important;}
-  .advising-selection-table tbody td:nth-child(4){grid-column:1!important;grid-row:3!important;}
+  .advising-selection-table tbody td:nth-child(3){grid-column:1!important;grid-row:3!important;}
+  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:2!important;}
   .advising-selection-table tbody td:nth-child(5){grid-column:1/-1!important;grid-row:4!important;}
   .advising-selection-table tbody td:nth-child(6){grid-column:1!important;grid-row:5!important;}
   .advising-selection-table tbody td:nth-child(7){grid-column:2!important;grid-row:5!important;}
@@ -985,7 +984,6 @@
 }
 .advising-selection-table th:last-child,.advising-selection-table td:last-child{border-right:0!important}
 .advising-selection-table tbody tr:last-child td{border-bottom:0!important}
-.advising-selection-table tbody tr:hover td{background:#f6fafb!important}
 .advising-selection-table th:nth-child(1){width:5%!important}
 .advising-selection-table th:nth-child(2){width:13%!important}
 .advising-selection-table th:nth-child(3){width:8%!important}
@@ -1021,7 +1019,7 @@
   background:#1b2936!important;color:#eaf1f9!important;
   border-color:#3d4d5c!important;
 }
-[data-theme="dark"] .advising-selection-table tbody tr:hover td{background:#273a48!important}
+[data-theme="dark"]
 @media(max-width:650px){
   .advising-selection-section{border-radius:11px!important;margin-top:14px!important}
   .advising-selection-heading{padding:12px 13px!important;gap:5px 9px!important}
@@ -1385,6 +1383,10 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <section class="advising-selection-section" id="advisingSelectionSection" aria-labelledby="advisingSelectionTitle" hidden>
   <div class="advising-selection-heading"><h3 id="advisingSelectionTitle">Advising Course Selection</h3><span>Selected offered sections</span></div>
   <div class="advising-selection-table-wrap"><table class="advising-selection-table"><thead><tr><th>SL.</th><th>Course</th><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Fees</th><th>Remove</th></tr></thead><tbody id="advisingSelectionRows"></tbody></table></div>
+  <div class="toolbar-actions advising-export-actions" aria-label="Export course plans">
+    <button id="exportAdvisingJpegBtn" type="button">🖼️ Export as JPEG</button>
+    <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
+  </div>
 </section>
 <p class="planner-note">Maximum 14 credits, including retakes. CSE 498R and EEE 498R are ordinary 1-credit courses and may be taken alongside other courses. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
 </section>
@@ -2841,7 +2843,7 @@ function exportProgressPdf() {
   function newPage(kind='progress'){
     commands=[];pages.push(commands);
     label('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,34,8,C.muted,true);
-    label(`${activeDepartment}  /  ${kind==='progress'?'COURSE PROGRESS':'PRE-ADVISING'}`,W-M,34,8,C.burgundy,true,'right');
+    label(`${activeDepartment}  /  ${kind==='progress'?'COURSE PROGRESS':kind==='advising'?'ADVISING SELECTION':'PRE-ADVISING'}`,W-M,34,8,C.burgundy,true,'right');
     rect(M,47,CW,3.3,C.burgundy);
     if(kind==='progress'){
       label('Course Progress Report',M,72,20,C.navy,true);
@@ -2865,25 +2867,22 @@ function exportProgressPdf() {
       rect(W-M-154,154,6,6,C.lightGreen);label('Completed',W-M-144,160,6.8,C.muted);
       rect(W-M-77,154,6,6,C.lightAmber);label('Pre-advised',W-M-67,160,6.8,C.muted);
       Y=183;
-    }else{
+    }else if(kind==='plan'){
       label('Pre-Advising Plan',M,72,20,C.navy,true);
       label(`${activeDepartment} - ${departments[activeDepartment]}`,M,88,9.2,C.muted);
       label(`Generated ${generated}`,W-M,98,7.5,C.muted,false,'right');
       const picked=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean);
       const total=plannedCreditTotal();
-      const metrics=[
-        ['PLANNED CREDITS',`${n(total)} / 14`],
-        ['CREDITS AVAILABLE',n(Math.max(0,14-total))],
-        ['PLANNED COURSES',String(picked.length)]
-      ];
+      const metrics=[['PLANNED CREDITS',`${n(total)} / 14`],['CREDITS AVAILABLE',n(Math.max(0,14-total))],['PLANNED COURSES',String(picked.length)]];
       const gap=8,boxW=(CW-gap*2)/3;
-      metrics.forEach(([heading,value],i)=>{
-        const x=M+i*(boxW+gap);
-        rect(x,106,boxW,40,i===0?C.navy:C.pale);
-        label(heading,x+10,119,6.7,i===0?C.white:C.muted,true);
-        label(value,x+10,137,15.5,i===0?C.white:C.navy,true);
-      });
+      metrics.forEach(([heading,value],i)=>{const x=M+i*(boxW+gap);rect(x,106,boxW,40,i===0?C.navy:C.pale);label(heading,x+10,119,6.7,i===0?C.white:C.muted,true);label(value,x+10,137,15.5,i===0?C.white:C.navy,true);});
       Y=172;
+    }else{
+      label('Advising Course Selection',M,72,20,C.navy,true);
+      label(`${activeDepartment} - ${departments[activeDepartment]}`,M,88,9.2,C.muted);
+      label(`Generated ${generated}`,W-M,98,7.5,C.muted,false,'right');
+      rect(M,106,CW,30,C.pale);label(`${advisingSelections.length} selected offered section${advisingSelections.length===1?'':'s'}`,M+10,125,8.2,C.navy,true);
+      Y=151;
     }
   }
   function sectionTitle(text){
@@ -3032,6 +3031,22 @@ function exportProgressPdf() {
     Y+=48;
   }
   planTotalRow();
+
+  if(advisingSelections.length){
+    newPage('advising');
+    sectionTitle('03   ADVISING COURSE SELECTION');
+    const widths=[25,63,34,45,145,55,55,CW-422];
+    tableHeader(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],widths,25,6.7);
+    advisingSelections.forEach((item,index)=>{
+      const vals=[String(index+1),item.courseCode,item.section,item.faculty,item.time,item.room,item.fees||'',''];
+      const layouts=vals.map((v,i)=>splitLines(v,widths[i]-8,6.8,i===1));
+      const h=Math.max(27,...layouts.map(a=>a.length*8.2+8));
+      rect(M,Y,CW,h,index%2?C.lighter:C.white);
+      let x=M;
+      layouts.forEach((lines,i)=>{if(i<7)drawCellText(lines,x,widths[i],Y,h,6.8,i===1?C.ink:C.muted,i===1,i===1,8.2);x+=widths[i];});
+      let sx=M;widths.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+h,C.line,.35);});stroke(M,Y+h,M+CW,Y+h,C.line,.4);Y+=h;
+    });
+  }
   // Draw page footers after the page count is known.
   pages.forEach((p,i)=>{
     commands=p;
@@ -3127,10 +3142,19 @@ function exportProgressJpeg() {
     const lines=splitLines(displayCourseName(course),planWidths[1]-24,24,false);
     return {lines,h:Math.max(58,22+lines.length*29)};
   });
+  const advisingWidths=[70,190,90,150,400,170,160,250];
+  const advisingLayout=advisingSelections.map(item=>{
+    const values=[String(item.courseCode),String(item.section),String(item.faculty),String(item.time),String(item.room),String(item.fees||'')];
+    const widths=advisingWidths.slice(1,7);
+    const lines=values.map((v,i)=>splitLines(v,widths[i]-18,18,i===0));
+    return {lines,h:Math.max(54,22+Math.max(...lines.map(a=>a.length))*23)};
+  });
 
   const courseRowsHeight=courseLayout.reduce((sum,row)=>sum+row.h,0);
   const planRowsHeight=planLayout.reduce((sum,row)=>sum+row.h,0) || 70;
-  const H=70+42+22+92+18+26+46+courseRowsHeight+54+52+44+34+84+46+planRowsHeight+58+90;
+  const advisingRowsHeight=advisingLayout.reduce((sum,row)=>sum+row.h,0);
+  const advisingExtra=advisingSelections.length?150+advisingRowsHeight:0;
+  const H=70+42+22+92+18+26+46+courseRowsHeight+54+52+44+34+84+46+planRowsHeight+58+advisingExtra+90;
   const scale=H>5200?1.2:1.5;
   canvas.width=Math.round(W*scale); canvas.height=Math.round(H*scale);
   const ctx=canvas.getContext('2d'); ctx.scale(scale,scale);
@@ -3293,7 +3317,30 @@ function exportProgressJpeg() {
   text('TOTAL PRE-ADVISED CREDITS',M+18,y+38,21,C.navy,true);
   text(`${n(totalPlanned)} / 14`,W-M-18,y+39,30,C.green,true,'right');
   y+=108;
-  line(M,y-26,W-M,y-26,C.line,1.2);
+
+  if(advisingSelections.length){
+    text('Advising Course Selection',M,y,30,C.navy,true);y+=18;
+    text(`${advisingSelections.length} selected offered section${advisingSelections.length===1?'':'s'}`,M,y+12,17,C.muted);y+=30;
+    rounded(M,y,CW,46,12,C.navy,C.navy);
+    let ax=M;
+    const advisingHeads=[['SL.',advisingWidths[0]],['COURSE',advisingWidths[1]],['SECTION',advisingWidths[2]],['FACULTY',advisingWidths[3]],['TIME',advisingWidths[4]],['ROOM',advisingWidths[5]],['FEES',advisingWidths[6]]];
+    advisingHeads.forEach(([head,width],i)=>{text(head,i===1?ax+12:ax+width/2,y+30,15,C.white,true,i===1?'left':'center');ax+=width;});
+    y+=46;
+    advisingSelections.forEach((item,index)=>{
+      const layout=advisingLayout[index],rowH=layout.h;
+      ctx.fillStyle=index%2?C.lighter:C.white;ctx.fillRect(M,y,CW,rowH);
+      let cx=M;advisingWidths.slice(0,-1).forEach(width=>{cx+=width;line(cx,y,cx,y+rowH,C.line,1);});line(M,y+rowH,M+CW,y+rowH,C.line,1);
+      text(String(index+1),M+advisingWidths[0]/2,y+rowH/2+6,17,C.navy,true,'center');
+      let px=M+advisingWidths[0];
+      layout.lines.forEach((lines,i)=>{const width=advisingWidths[i+1];const start=y+(rowH-(lines.length*23-5))/2+17;lines.forEach((ln,j)=>text(ln,px+10,start+j*23,18,i===0?C.ink:C.muted,i===0));px+=width;});
+      y+=rowH;
+    });
+  }else{
+    text('Advising Course Selection',M,y,30,C.navy,true);y+=18;
+    text('No offered sections selected.',M,y+14,18,C.muted);y+=45;
+  }
+  line(M,y+12,W-M,y+12,C.line,1.2);
+  y+=48;
   text('NSU / ECE Curriculum / '+activeDepartment,M,y,16,C.muted);
   text('Generated by ECE Online Course Tracker',W-M,y,16,C.muted,false,'right');
 
@@ -3316,6 +3363,75 @@ function exportProgressJpeg() {
   }
 }
 
+function exportAdvisingTablesJpeg() {
+  const W=1600,M=60,CW=W-2*M,scale=1.5;
+  const C={navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lighter:'#F9FBFC',green:'#18724C'};
+  const date=new Date();
+  const slug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const clean=s=>String(s??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
+  const measure=document.createElement('canvas').getContext('2d');
+  const widthOf=(s,size,bold=false)=>{measure.font=`${bold?'700':'400'} ${size}px Arial`;return measure.measureText(clean(s)).width;};
+  function wrap(s,max,size,bold=false){const words=clean(s).split(' '),out=[];let line='';for(let word of words){if(!word)continue;if(!line){line=word;continue;}if(widthOf(line+' '+word,size,bold)<=max)line+=' '+word;else{out.push(line);line=word;}}if(line)out.push(line);return out.length?out:[''];}
+  const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean);
+  const pw=[90,1000,110,220],aw=[65,205,90,150,390,170,150,230];
+  const planRows=plans.map(c=>{const l=wrap(displayCourseName(c),pw[1]-30,24);return {c,l,h:Math.max(58,24+l.length*30)};});
+  const advRows=advisingSelections.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.time||''),String(item.room||''),String(item.fees||'')];const ls=vals.map((v,i)=>wrap(v,aw[i+1]-22,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
+  const planH=90+58+planRows.reduce((s,r)=>s+r.h,0)+68;
+  const advH=90+58+Math.max(1,advRows.length)*58+advRows.reduce((s,r)=>s+r.h-58,0)+70;
+  const H=160+planH+90+advH+80;
+  const canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle=C.white;ctx.fillRect(0,0,W,H);ctx.textBaseline='alphabetic';
+  const txt=(s,x,y,size,color=C.ink,bold=false,align='left')=>{ctx.font=`${bold?'700':'400'} ${size}px Arial`;ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(clean(s),x,y);};
+  const line=(x1,y1,x2,y2,color=C.line,w=1)=>{ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+  let y=58;
+  function tableTitle(title,sub=''){txt(title,M,y,32,C.navy,true);y+=sub?28:18;if(sub){txt(sub,M,y,17,C.muted);y+=25;}}
+  function header(labels,widths){ctx.fillStyle=C.navy;ctx.fillRect(M,y,CW,48);let x=M;labels.forEach((v,i)=>{txt(v,i===1?x+14:x+widths[i]/2,y+31,16,C.white,true,i===1?'left':'center');x+=widths[i];});y+=48;}
+  function cellLines(lines,x,w,top,h,size=23,color=C.ink,bold=false,left=false){const step=Math.round(size*1.22),start=top+(h-(lines.length-1)*step)/2+size*.35;lines.forEach((v,i)=>txt(v,left?x+14:x+w/2,start+i*step,size,color,bold,left?'left':'center'));}
+  tableTitle('Pre-Advising Plan');header(['SL.','COURSE','CR.','TYPE'],pw);
+  if(planRows.length){planRows.forEach((r,i)=>{const h=r.h;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,y,CW,h);let x=M;cellLines([String(i+1)],x,pw[0],y,h,20,C.navy,true);x+=pw[0];cellLines(r.l,x,pw[1],y,h,24,C.ink,false,true);x+=pw[1];cellLines([String(r.c.credits)],x,pw[2],y,h,21,C.navy,true);x+=pw[2];cellLines([checkedIds.has(r.c.id)?'RETAKE':'NEW'],x,pw[3],y,h,18,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;line(sx,y,sx,y+h);});line(M,y+h,W-M,y+h);y+=h;});}else{txt('No courses added to pre-advising.',M+16,y+38,21,C.muted);y+=58;}
+  ctx.fillStyle='#E4F3E9';ctx.fillRect(M,y,CW,58);txt('TOTAL PRE-ADVISED CREDITS',M+18,y+37,21,C.navy,true);txt(`${n(plannedCreditTotal())} / 14`,W-M-18,y+39,29,C.green,true,'right');y+=105;
+  tableTitle('Advising Course Selection',`${advisingSelections.length} selected offered section${advisingSelections.length===1?'':'s'}`);header(['SL.','COURSE','SECTION','FACULTY','TIME','ROOM','FEES',''],aw);
+  if(advRows.length){advRows.forEach((r,i)=>{const h=r.h;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,y,CW,h);let x=M;cellLines([String(i+1)],x,aw[0],y,h,18,C.navy,true);x+=aw[0];r.ls.forEach((ls,j)=>{cellLines(ls,x,aw[j+1],y,h,18,j===0?C.ink:C.muted,j===0,j===0);x+=aw[j+1];});let sx=M;aw.slice(0,-1).forEach(w=>{sx+=w;line(sx,y,sx,y+h);});line(M,y+h,W-M,y+h);y+=h;});}else{txt('No offered sections selected.',M+16,y+38,21,C.muted);y+=58;}
+
+  canvas.toBlob(blob=>{if(!blob){toast('JPEG export failed. Please retry.','error');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('JPEG tables downloaded','success');},'image/jpeg',0.94);
+}
+
+function exportAdvisingTablesPdf() {
+  const W=595.28,H=841.89,M=37.5,CW=W-2*M,BOTTOM=782;
+  const C={navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lighter:'#F9FBFC',green:'#18724C',lightGreen:'#E4F3E9'};
+  const date=new Date(),slug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const clean=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').replace(/[^\x20-\x7E]/g,'?').trim();
+  const esc=s=>clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const measure=document.createElement('canvas').getContext('2d');
+  const tw=(s,size,bold=false)=>{measure.font=`${bold?'700':'400'} ${size}px Arial`;return measure.measureText(clean(s)).width*1.04;};
+  function wrap(s,max,size,bold=false){const words=clean(s).split(' '),out=[];let line='';for(const word of words){if(!word)continue;const next=line?line+' '+word:word;if(line&&tw(next,size,bold)>max){out.push(line);line=word;}else line=next;}if(line)out.push(line);return out.length?out:[''];}
+  const pages=[];let cmds,Y=0;
+  const col=v=>{const h=(C[v]||v).replace('#','');return [0,2,4].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(4)).join(' ');};
+  const num=v=>Number(v).toFixed(2).replace(/\.00$/,'');
+  const cmd=s=>cmds.push(s);
+  const rect=(x,y,w,h,c)=>cmd(`${col(c)} rg ${num(x)} ${num(H-y-h)} ${num(w)} ${num(h)} re f`);
+  const stroke=(x1,y1,x2,y2,c=C.line,w=.5)=>cmd(`${col(c)} RG ${num(w)} w ${num(x1)} ${num(H-y1)} m ${num(x2)} ${num(H-y2)} l S`);
+  const label=(s,x,base,size=8,color='ink',bold=false,align='left')=>{const v=clean(s);measure.font=`${bold?'700':'400'} ${size}px Arial`;const width=measure.measureText(v).width*1.04;if(align==='center')x-=width/2;if(align==='right')x-=width;cmd(`${col(color)} rg BT /F${bold?2:1} ${num(size)} Tf 1 0 0 1 ${num(x)} ${num(H-base)} Tm (${esc(v)}) Tj ET`);};
+  function page(title,kind){cmds=[];pages.push(cmds);label(title,M,40,15,C.navy,true);Y=58;}
+  function header(labels,widths){rect(M,Y,CW,25,C.navy);let x=M;labels.forEach((v,i)=>{label(v,i===1?x+5:x+widths[i]/2,Y+16,6.3,C.white,true,i===1?'left':'center');x+=widths[i];});Y+=25;}
+  function cell(lines,x,w,h,size=7,color='ink',bold=false,left=false){const lead=size+1.4,total=(lines.length-1)*lead+size,base=Y+(h-total)/2+size;lines.forEach((v,i)=>label(v,left?x+5:x+w/2,base+i*lead,size,color,bold,left?'left':'center'));}
+  function footer(){}
+  const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean),pw=[31,338,48,103];
+  page('Pre-Advising Plan','SELECTED TABLES');header(['SL.','COURSE','CR.','TYPE'],pw);
+  if(plans.length){plans.forEach((c,i)=>{const lines=wrap(displayCourseName(c),pw[1]-12,8.1);const h=Math.max(28,10+lines.length*9.5);rect(M,Y,CW,h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,pw[0],h,7,C.navy,true);x+=pw[0];cell(lines,x,pw[1],h,8.1,C.ink,false,true);x+=pw[1];cell([String(c.credits)],x,pw[2],h,7,C.navy,true);x+=pw[2];cell([checkedIds.has(c.id)?'RETAKE':'NEW'],x,pw[3],h,6.8,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+h);});stroke(M,Y+h,W-M,Y+h);Y+=h;});}else{rect(M,Y,CW,40,C.lighter);label('No courses added to pre-advising.',M+10,Y+24,8,C.muted);Y+=40;}
+  rect(M,Y,CW,28,C.lightGreen);stroke(M,Y,W-M,Y,C.green,.8);label('TOTAL PRE-ADVISED CREDITS',M+8,Y+18,7.5,C.navy,true);label(`${n(plannedCreditTotal())} / 14`,W-M-8,Y+19,9,C.green,true,'right');
+  const adv=advisingSelections,aw=[24,62,37,48,137,60,55,CW-423];
+  page('Advising Course Selection','SELECTED TABLES');header(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],aw);
+  if(adv.length){adv.forEach((item,i)=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.time||''),String(item.room||''),String(item.fees||'')];const ls=vals.map((v,j)=>wrap(v,aw[j+1]-8,6.3,j===0));const h=Math.max(25,8+Math.max(...ls.map(a=>a.length))*7.8);if(Y+h>BOTTOM){page('Advising Course Selection (continued)','SELECTED TABLES');header(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],aw);}rect(M,Y,CW,h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,aw[0],h,6.5,C.navy,true);x+=aw[0];ls.forEach((lines,j)=>{cell(lines,x,aw[j+1],h,6.3,j===0?'ink':'muted',j===0,j===0);x+=aw[j+1];});let sx=M;aw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+h);});stroke(M,Y+h,W-M,Y+h);Y+=h;});}else{rect(M,Y,CW,40,C.lighter);label('No offered sections selected.',M+10,Y+24,8,C.muted);}
+  footer();
+  const objects=[],add=v=>(objects.push(v),objects.length),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'),tree=add(''),ids=[];
+  pages.forEach(p=>{const stream=p.join('\n')+'\n',s=add(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`),id=add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${num(W)} ${num(H)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${s} 0 R >>`);ids.push(id);});
+  objects[tree-1]=`<< /Type /Pages /Kids [${ids.map(x=>x+' 0 R').join(' ')}] /Count ${ids.length} >>`;
+  const info=add(`<< /Title (${esc('ECE Selected Course Tables - '+activeDepartment)}) /Creator (ECE Online Course Tracker) >>`),root=add(`<< /Type /Catalog /Pages ${tree} 0 R >>`);let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${o}\nendobj\n`;});const xref=pdf.length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('PDF tables downloaded','success');
+}
+
+
 byId('exportJpegBtn').addEventListener('click',()=>{
   try{exportProgressJpeg();}
   catch(error){console.error('JPEG export failed:',error);toast('JPEG export failed. Please retry.','error');}
@@ -3324,6 +3440,14 @@ byId('exportJpegBtn').addEventListener('click',()=>{
 byId('exportPdfBtn').addEventListener('click',()=>{
   try{exportProgressPdf();}
   catch(error){console.error('PDF export failed:',error);toast('PDF export failed. Please retry.','error');}
+});
+byId('exportAdvisingJpegBtn').addEventListener('click',()=>{
+  try{exportAdvisingTablesJpeg();}
+  catch(error){console.error('Advising tables JPEG export failed:',error);toast('JPEG export failed. Please retry.','error');}
+});
+byId('exportAdvisingPdfBtn').addEventListener('click',()=>{
+  try{exportAdvisingTablesPdf();}
+  catch(error){console.error('Advising tables PDF export failed:',error);toast('PDF export failed. Please retry.','error');}
 });
 byId('importBtn').addEventListener('click',()=>byId('importInput').click());
 byId('importInput').addEventListener('change',importPreviousHtml);
@@ -3845,7 +3969,7 @@ onAuthStateChanged(auth,user=>{
   .advising-selection-table tbody td:nth-child(2)::before{content:"Course";font-size:9px!important;}
   .advising-selection-table tbody td:nth-child(3){grid-column:1!important;grid-row:2!important;border:0!important;padding-top:2px!important;color:#176440!important;font-weight:750!important;}
   .advising-selection-table tbody td:nth-child(3)::before{content:"Section";}
-  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:2!important;border:0!important;padding-top:2px!important;}
+  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:1!important;border:0!important;padding-top:1px!important;}
   .advising-selection-table tbody td:nth-child(4)::before{content:"Faculty";}
   .advising-selection-table tbody td:nth-child(5){grid-column:1/-1!important;grid-row:3!important;margin:5px 0!important;padding:9px 10px!important;border:1px solid #cfe5d7!important;border-radius:8px!important;background:#edf8f1!important;color:#174c32!important;font-size:13px!important;font-weight:750!important;white-space:normal!important;}
   .advising-selection-table tbody td:nth-child(5)::before{content:"Class time";color:#527762!important;}
@@ -3853,166 +3977,12 @@ onAuthStateChanged(auth,user=>{
   .advising-selection-table tbody td:nth-child(6)::before{content:"Room";}
   .advising-selection-table tbody td:nth-child(7){grid-column:2!important;grid-row:4!important;border:0!important;padding-bottom:1px!important;}
   .advising-selection-table tbody td:nth-child(7)::before{content:"Fees";}
-  .advising-selection-table tbody td:nth-child(8){grid-column:2!important;grid-row:1!important;align-items:flex-end!important;justify-content:center!important;border:0!important;padding:0!important;}
+  .advising-selection-table tbody td:nth-child(8){grid-column:2!important;grid-row:2!important;align-items:flex-end!important;justify-content:center!important;border:0!important;padding:0!important;}
   .advising-selection-table tbody td:nth-child(8)::before{content:none!important;}
   .advising-selection-table .advising-remove-btn{width:32px!important;height:32px!important;min-width:32px!important;}
   [data-theme="dark"] .advising-selection-table tbody tr{background:var(--adv-cell)!important;border-color:var(--adv-border)!important;}
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5){background:#203f32!important;border-color:#38664e!important;color:#eafff1!important;}
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5)::before{color:#b6d9c4!important;}
-}
-</style>
-
-<style id="preadvising-portrait-mobile-final-fix">
-/* Portrait phones: render each offered section as a compact, full-width card.
-   The landscape/table presentation is intentionally left unchanged. */
-@media screen and (max-width:650px) and (orientation:portrait){
-  #planTable .plan-offered-detail{display:table-row!important;}
-  #planTable .plan-offered-detail>td{display:table-cell!important;width:100%!important;max-width:100%!important;padding:0!important;}
-  #planTable .plan-offered-wrap{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:10px!important;}
-  #planTable .plan-offered-title{display:block!important;width:100%!important;max-width:100%!important;margin:0 0 10px!important;font-size:clamp(13px,3.7vw,16px)!important;line-height:1.35!important;overflow-wrap:anywhere!important;}
-  #planTable .plan-offered-scroll{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;border:0!important;background:transparent!important;}
-  #planTable .plan-offered-table{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:auto!important;border:0!important;border-collapse:separate!important;border-spacing:0!important;background:transparent!important;}
-  #planTable .plan-offered-table thead{display:none!important;}
-  #planTable .plan-offered-table tbody{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important;max-width:100%!important;}
-  #planTable .plan-offered-table tbody tr{display:grid!important;box-sizing:border-box!important;grid-template-columns:48px minmax(0,1fr) 38px!important;grid-template-rows:auto auto!important;align-items:center!important;gap:5px 10px!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:10px 11px!important;border:1px solid #cbd5df!important;border-radius:10px!important;overflow:hidden!important;background:#e9eef3!important;}
-  #planTable .plan-offered-table tbody td{display:flex!important;box-sizing:border-box!important;flex-direction:column!important;justify-content:center!important;align-items:flex-start!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:1px 0!important;border:0!important;background:transparent!important;color:#26384b!important;font:500 12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;}
-  #planTable .plan-offered-table tbody td::before{display:block!important;margin:0 0 2px!important;color:#66788a!important;font:800 9px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif!important;text-transform:uppercase!important;letter-spacing:.05em!important;}
-  #planTable .plan-offered-table tbody td:nth-child(1){grid-column:1!important;grid-row:1/3!important;align-items:flex-start!important;font-size:16px!important;font-weight:800!important;}
-  #planTable .plan-offered-table tbody td:nth-child(1)::before{content:"Section"!important;}
-  #planTable .plan-offered-table tbody td:nth-child(2){grid-column:2!important;grid-row:1!important;}
-  #planTable .plan-offered-table tbody td:nth-child(2)::before{content:"Faculty"!important;}
-  #planTable .plan-offered-table tbody td:nth-child(3){grid-column:2!important;grid-row:2!important;font-variant-numeric:tabular-nums!important;}
-  #planTable .plan-offered-table tbody td:nth-child(3)::before{content:"Time"!important;}
-  #planTable .plan-offered-table tbody td:nth-child(4){grid-column:3!important;grid-row:1/3!important;align-items:center!important;justify-content:center!important;}
-  #planTable .plan-offered-table tbody td:nth-child(4)::before{content:""!important;display:none!important;}
-  #planTable .plan-offered-table .offered-select-btn{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;max-width:32px!important;padding:0!important;margin:0!important;border-radius:50%!important;font-size:23px!important;line-height:1!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-selected{background:#d5f1df!important;border-color:#a9d9bb!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-conflict{background:#f9dede!important;border-color:#e9b5b5!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-unknown{background:#f8edcf!important;border-color:#e6d39e!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-selected td{color:#155b36!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-conflict td{color:#842a2a!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-unknown td{color:#76551a!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr{background:#263746!important;border-color:#405466!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody td{background:transparent!important;color:#eaf1f8!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody td::before{color:#a9bbc8!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-selected{background:#244936!important;border-color:#397653!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-conflict{background:#542b32!important;border-color:#87434c!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-unknown{background:#4b3d22!important;border-color:#80652f!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-selected td{color:#eafff1!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-conflict td{color:#ffe8e9!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-unknown td{color:#fff0c9!important;}
-}
-</style>
-
-
-<style id="offered-sections-portrait-keep-real-table">
-/* Portrait phones: preserve the same four-column table used in landscape. */
-@media screen and (max-width:650px) and (orientation:portrait){
-  #planTable .plan-offered-detail>td{display:table-cell!important;padding:0!important;width:100%!important;}
-  #planTable .plan-offered-wrap{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:8px!important;}
-  #planTable .plan-offered-title{font-size:13px!important;line-height:1.35!important;margin:0 0 8px!important;}
-  #planTable .plan-offered-scroll{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;border-radius:8px!important;}
-  #planTable .plan-offered-table{display:table!important;box-sizing:border-box!important;width:100%!important;min-width:330px!important;max-width:none!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:0!important;border:1px solid #435568!important;border-radius:8px!important;overflow:hidden!important;background:transparent!important;}
-  #planTable .plan-offered-table thead{display:table-header-group!important;}
-  #planTable .plan-offered-table tbody{display:table-row-group!important;width:auto!important;}
-  #planTable .plan-offered-table thead tr,#planTable .plan-offered-table tbody tr{display:table-row!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:visible!important;}
-  #planTable .plan-offered-table th,#planTable .plan-offered-table td{display:table-cell!important;box-sizing:border-box!important;min-width:0!important;max-width:none!important;padding:8px 5px!important;border:0!important;border-right:1px solid rgba(130,150,170,.28)!important;border-bottom:1px solid rgba(130,150,170,.28)!important;border-radius:0!important;vertical-align:middle!important;font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;}
-  #planTable .plan-offered-table th{display:table-cell!important;background:#344456!important;color:#f1f5f9!important;font-size:10px!important;font-weight:800!important;text-align:left!important;}
-  #planTable .plan-offered-table th:nth-child(1),#planTable .plan-offered-table td:nth-child(1){width:14%!important;text-align:left!important;}
-  #planTable .plan-offered-table th:nth-child(2),#planTable .plan-offered-table td:nth-child(2){width:19%!important;text-align:left!important;}
-  #planTable .plan-offered-table th:nth-child(3),#planTable .plan-offered-table td:nth-child(3){width:49%!important;text-align:left!important;font-variant-numeric:tabular-nums!important;}
-  #planTable .plan-offered-table th:nth-child(4),#planTable .plan-offered-table td:nth-child(4){width:18%!important;text-align:center!important;border-right:0!important;}
-  #planTable .plan-offered-table tbody td{background:#e8edf2!important;color:#26384b!important;font-size:11px!important;}
-  #planTable .plan-offered-table tbody tr:nth-child(even) td{background:#dce4ec!important;}
-  #planTable .plan-offered-table tbody td::before{content:none!important;display:none!important;}
-  #planTable .plan-offered-table .offered-select-btn{display:inline-grid!important;place-items:center!important;box-sizing:border-box!important;width:29px!important;height:29px!important;min-width:29px!important;max-width:29px!important;padding:0!important;margin:0 auto!important;border-radius:50%!important;font-size:21px!important;line-height:1!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-selected td{background:#ccebd7!important;color:#155b36!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-conflict td{background:#f3d6d8!important;color:#842a2a!important;}
-  #planTable .plan-offered-table tbody tr.is-advising-unknown td{background:#f3e8c9!important;color:#76551a!important;}
-  [data-theme="dark"] #planTable .plan-offered-table{border-color:#435568!important;}
-  [data-theme="dark"] #planTable .plan-offered-table th{background:#344456!important;color:#f1f5f9!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody td,[data-theme="dark"] #planTable .plan-offered-table tbody tr:nth-child(even) td{background:#2c3b4b!important;color:#eaf1f8!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-selected td{background:#244936!important;color:#eafff1!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-conflict td{background:#542b32!important;color:#ffe8e9!important;}
-  [data-theme="dark"] #planTable .plan-offered-table tbody tr.is-advising-unknown td{background:#4b3d22!important;color:#fff0c9!important;}
-}
-</style>
-
-
-<style id="portrait-offered-table-final-fix">
-/* Final portrait override: keep the nested catalogue as a genuine 4-column table. */
-@media screen and (max-width:650px) and (orientation:portrait){
-  #planTable tr.plan-offered-detail > td{
-    display:table-cell!important; width:auto!important; padding:0!important;
-    vertical-align:top!important; overflow:visible!important;
-  }
-  #planTable tr.plan-offered-detail .plan-offered-wrap{
-    display:block!important; box-sizing:border-box!important; width:100%!important;
-    max-width:100%!important; min-width:0!important; padding:8px!important;
-    overflow:hidden!important;
-  }
-  #planTable tr.plan-offered-detail .plan-offered-scroll{
-    display:block!important; box-sizing:border-box!important; width:100%!important;
-    max-width:100%!important; min-width:0!important; overflow:hidden!important;
-    border:1px solid #435568!important; border-radius:8px!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table{
-    display:table!important; box-sizing:border-box!important; width:100%!important;
-    min-width:0!important; max-width:100%!important; table-layout:fixed!important;
-    border-collapse:collapse!important; border-spacing:0!important; margin:0!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table thead{display:table-header-group!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody{display:table-row-group!important; width:auto!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table thead tr,
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr{
-    display:table-row!important; width:auto!important; margin:0!important; padding:0!important;
-    border:0!important; border-radius:0!important; transform:none!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table th,
-  #planTable tr.plan-offered-detail table.plan-offered-table td{
-    display:table-cell!important; box-sizing:border-box!important; min-width:0!important;
-    max-width:none!important; padding:8px 5px!important; margin:0!important;
-    border:0!important; border-right:1px solid rgba(130,150,170,.35)!important;
-    border-bottom:1px solid rgba(130,150,170,.35)!important; border-radius:0!important;
-    vertical-align:middle!important; text-align:left!important; white-space:normal!important;
-    word-break:normal!important; overflow-wrap:normal!important; writing-mode:horizontal-tb!important;
-    float:none!important; position:static!important; transform:none!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(1),
-  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(1){width:16%!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(2),
-  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(2){width:22%!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(3),
-  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(3){width:44%!important; font-variant-numeric:tabular-nums!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table th:nth-child(4),
-  #planTable tr.plan-offered-detail table.plan-offered-table td:nth-child(4){width:18%!important; text-align:center!important; border-right:0!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table th{
-    background:#344456!important; color:#f1f5f9!important; font-size:10px!important;
-    font-weight:800!important; line-height:1.25!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody td{
-    background:#2c3b4b!important; color:#eaf1f8!important; font-size:11px!important;
-    line-height:1.4!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr:nth-child(even) td{
-    background:#344657!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody td::before{display:none!important;content:none!important;}
-  #planTable tr.plan-offered-detail table.plan-offered-table .offered-select-btn{
-    display:inline-grid!important; place-items:center!important; box-sizing:border-box!important;
-    width:29px!important; height:29px!important; min-width:29px!important; max-width:29px!important;
-    padding:0!important; margin:0 auto!important; border-radius:50%!important;
-    font-size:21px!important; line-height:1!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-selected td{
-    background:#244936!important; color:#eafff1!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-conflict td{
-    background:#542b32!important; color:#ffe8e9!important;
-  }
-  #planTable tr.plan-offered-detail table.plan-offered-table tbody tr.is-advising-unknown td{
-    background:#4b3d22!important; color:#fff0c9!important;
-  }
 }
 </style>
 
