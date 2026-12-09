@@ -3363,21 +3363,45 @@ function exportProgressJpeg() {
   }
 }
 
+function advisingFeeBreakdown(){
+  const selected=advisingSelections.map(item=>{
+    const code=String(item.courseCode||'').replace(/\s+/g,'').toUpperCase();
+    const course=COURSES.find(c=>offeredCodeForCourse(c)===code);
+    if(!course)throw new Error(`Could not determine the credit value for ${code}. Please verify the course in the curriculum.`);
+    const credits=Number(course.credits)||0;
+    return {...item,credits,tuition:credits*6500};
+  });
+  const credits=selected.reduce((sum,item)=>sum+item.credits,0);
+  const tuition=selected.reduce((sum,item)=>sum+item.tuition,0);
+  const fixedFees=[
+    {label:'Student Activity Fee',amount:3000},
+    {label:'Computer Lab Fee',amount:2500},
+    {label:'Library Fee',amount:1500},
+    {label:'Science Lab Fee',amount:2500},
+    {label:'Studio Lab Fee',amount:0}
+  ];
+  const otherFees=fixedFees.reduce((sum,item)=>sum+item.amount,0);
+  return {selected,credits,tuition,fixedFees,otherFees,total:tuition+otherFees};
+}
+
 function exportAdvisingTablesJpeg() {
   const W=1600,M=60,CW=W-2*M,scale=1.5;
-  const C={navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lighter:'#F9FBFC',green:'#18724C'};
+  const C={navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lighter:'#F9FBFC',green:'#18724C',lightGreen:'#E4F3E9'};
   const date=new Date();
   const slug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const clean=s=>String(s??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
+  const money=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const measure=document.createElement('canvas').getContext('2d');
   const widthOf=(s,size,bold=false)=>{measure.font=`${bold?'700':'400'} ${size}px Arial`;return measure.measureText(clean(s)).width;};
   function wrap(s,max,size,bold=false){const words=clean(s).split(' '),out=[];let line='';for(let word of words){if(!word)continue;if(!line){line=word;continue;}if(widthOf(line+' '+word,size,bold)<=max)line+=' '+word;else{out.push(line);line=word;}}if(line)out.push(line);return out.length?out:[''];}
+  const fees=advisingFeeBreakdown();
   const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean);
-  const pw=[90,1000,110,220],aw=[65,205,90,150,390,170,150,230];
+  const pw=[90,1000,110,220],aw=[60,210,80,120,65,400,180,365];
   const planRows=plans.map(c=>{const l=wrap(displayCourseName(c),pw[1]-30,24);return {c,l,h:Math.max(58,24+l.length*30)};});
-  const advRows=advisingSelections.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.time||''),String(item.room||''),String(item.fees||'')];const ls=vals.map((v,i)=>wrap(v,aw[i+1]-22,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
-  const planH=90+58+planRows.reduce((s,r)=>s+r.h,0)+68;
-  const advH=90+58+Math.max(1,advRows.length)*58+advRows.reduce((s,r)=>s+r.h-58,0)+70;
+  const advRows=fees.selected.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.credits),String(item.time||''),String(item.room||''),money(item.tuition)];const widths=aw.slice(1);const ls=vals.map((v,i)=>wrap(v,widths[i]-18,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
+  const feeH=48+fees.fixedFees.length*34+48+36;
+  const planH=90+58+planRows.reduce((sum,r)=>sum+r.h,0)+68;
+  const advH=90+58+Math.max(1,advRows.length)*58+advRows.reduce((sum,r)=>sum+r.h-58,0)+feeH+65;
   const H=160+planH+90+advH+80;
   const canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle=C.white;ctx.fillRect(0,0,W,H);ctx.textBaseline='alphabetic';
@@ -3389,22 +3413,28 @@ function exportAdvisingTablesJpeg() {
   function cellLines(lines,x,w,top,h,size=23,color=C.ink,bold=false,left=false){const step=Math.round(size*1.22),start=top+(h-(lines.length-1)*step)/2+size*.35;lines.forEach((v,i)=>txt(v,left?x+14:x+w/2,start+i*step,size,color,bold,left?'left':'center'));}
   tableTitle('Pre-Advising Plan');header(['SL.','COURSE','CR.','TYPE'],pw);
   if(planRows.length){planRows.forEach((r,i)=>{const h=r.h;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,y,CW,h);let x=M;cellLines([String(i+1)],x,pw[0],y,h,20,C.navy,true);x+=pw[0];cellLines(r.l,x,pw[1],y,h,24,C.ink,false,true);x+=pw[1];cellLines([String(r.c.credits)],x,pw[2],y,h,21,C.navy,true);x+=pw[2];cellLines([checkedIds.has(r.c.id)?'RETAKE':'NEW'],x,pw[3],y,h,18,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;line(sx,y,sx,y+h);});line(M,y+h,W-M,y+h);y+=h;});}else{txt('No courses added to pre-advising.',M+16,y+38,21,C.muted);y+=58;}
-  ctx.fillStyle='#E4F3E9';ctx.fillRect(M,y,CW,58);txt('TOTAL PRE-ADVISED CREDITS',M+18,y+37,21,C.navy,true);txt(`${n(plannedCreditTotal())} / 14`,W-M-18,y+39,29,C.green,true,'right');y+=105;
-  tableTitle('Advising Course Selection',`${advisingSelections.length} selected offered section${advisingSelections.length===1?'':'s'}`);header(['SL.','COURSE','SECTION','FACULTY','TIME','ROOM','FEES',''],aw);
+  ctx.fillStyle=C.lightGreen;ctx.fillRect(M,y,CW,58);txt('TOTAL PRE-ADVISED CREDITS',M+18,y+37,21,C.navy,true);txt(`${n(plannedCreditTotal())} / 14`,W-M-18,y+39,29,C.green,true,'right');y+=105;
+  tableTitle('Advising Course Selection',`${fees.selected.length} selected offered section${fees.selected.length===1?'':'s'}`);header(['SL.','COURSE','SECTION','FACULTY','CR.','TIME','ROOM','TUITION'],aw);
   if(advRows.length){advRows.forEach((r,i)=>{const h=r.h;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,y,CW,h);let x=M;cellLines([String(i+1)],x,aw[0],y,h,18,C.navy,true);x+=aw[0];r.ls.forEach((ls,j)=>{cellLines(ls,x,aw[j+1],y,h,18,j===0?C.ink:C.muted,j===0,j===0);x+=aw[j+1];});let sx=M;aw.slice(0,-1).forEach(w=>{sx+=w;line(sx,y,sx,y+h);});line(M,y+h,W-M,y+h);y+=h;});}else{txt('No offered sections selected.',M+16,y+38,21,C.muted);y+=58;}
-
+  y+=22;txt('FEE SUMMARY',M,y+22,22,C.navy,true);y+=38;
+  const feeLeft=M+12,feeRight=W-M-12,rowH=34;
+  const feeLines=[['Tuition total',money(fees.tuition)],...fees.fixedFees.map(f=>[f.label,money(f.amount)])];
+  feeLines.forEach(([label,value],i)=>{const yy=y+i*rowH;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,yy,CW,rowH);txt(label,feeLeft,yy+23,19,C.ink,i===0);txt(value,feeRight,yy+23,19,C.ink,true,'right');line(M,yy+rowH,W-M,yy+rowH);});
+  y+=feeLines.length*rowH+8;ctx.fillStyle=C.lightGreen;ctx.fillRect(M,y,CW,48);txt('GRAND TOTAL',feeLeft,y+31,23,C.navy,true);txt(`৳ ${money(fees.total)}`,feeRight,y+32,25,C.green,true,'right');
   canvas.toBlob(blob=>{if(!blob){toast('JPEG export failed. Please retry.','error');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('JPEG tables downloaded','success');},'image/jpeg',0.94);
 }
 
 function exportAdvisingTablesPdf() {
-  const W=595.28,H=841.89,M=37.5,CW=W-2*M,BOTTOM=782;
+  const W=595.28,H=841.89,M=37.5,CW=W-2*M,BOTTOM=817;
   const C={navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lighter:'#F9FBFC',green:'#18724C',lightGreen:'#E4F3E9'};
   const date=new Date(),slug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const clean=s=>String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').replace(/[^\x20-\x7E]/g,'?').trim();
   const esc=s=>clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const money=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const measure=document.createElement('canvas').getContext('2d');
   const tw=(s,size,bold=false)=>{measure.font=`${bold?'700':'400'} ${size}px Arial`;return measure.measureText(clean(s)).width*1.04;};
   function wrap(s,max,size,bold=false){const words=clean(s).split(' '),out=[];let line='';for(const word of words){if(!word)continue;const next=line?line+' '+word:word;if(line&&tw(next,size,bold)>max){out.push(line);line=word;}else line=next;}if(line)out.push(line);return out.length?out:[''];}
+  const fees=advisingFeeBreakdown();
   const pages=[];let cmds,Y=0;
   const col=v=>{const h=(C[v]||v).replace('#','');return [0,2,4].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(4)).join(' ');};
   const num=v=>Number(v).toFixed(2).replace(/\.00$/,'');
@@ -3412,25 +3442,32 @@ function exportAdvisingTablesPdf() {
   const rect=(x,y,w,h,c)=>cmd(`${col(c)} rg ${num(x)} ${num(H-y-h)} ${num(w)} ${num(h)} re f`);
   const stroke=(x1,y1,x2,y2,c=C.line,w=.5)=>cmd(`${col(c)} RG ${num(w)} w ${num(x1)} ${num(H-y1)} m ${num(x2)} ${num(H-y2)} l S`);
   const label=(s,x,base,size=8,color='ink',bold=false,align='left')=>{const v=clean(s);measure.font=`${bold?'700':'400'} ${size}px Arial`;const width=measure.measureText(v).width*1.04;if(align==='center')x-=width/2;if(align==='right')x-=width;cmd(`${col(color)} rg BT /F${bold?2:1} ${num(size)} Tf 1 0 0 1 ${num(x)} ${num(H-base)} Tm (${esc(v)}) Tj ET`);};
-  function page(title,kind){cmds=[];pages.push(cmds);label(title,M,40,15,C.navy,true);Y=58;}
-  function header(labels,widths){rect(M,Y,CW,25,C.navy);let x=M;labels.forEach((v,i)=>{label(v,i===1?x+5:x+widths[i]/2,Y+16,6.3,C.white,true,i===1?'left':'center');x+=widths[i];});Y+=25;}
-  function cell(lines,x,w,h,size=7,color='ink',bold=false,left=false){const lead=size+1.4,total=(lines.length-1)*lead+size,base=Y+(h-total)/2+size;lines.forEach((v,i)=>label(v,left?x+5:x+w/2,base+i*lead,size,color,bold,left?'left':'center'));}
-  function footer(){}
-  const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean),pw=[31,338,48,103];
-  page('Pre-Advising Plan','SELECTED TABLES');header(['SL.','COURSE','CR.','TYPE'],pw);
-  if(plans.length){plans.forEach((c,i)=>{const lines=wrap(displayCourseName(c),pw[1]-12,8.1);const h=Math.max(28,10+lines.length*9.5);rect(M,Y,CW,h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,pw[0],h,7,C.navy,true);x+=pw[0];cell(lines,x,pw[1],h,8.1,C.ink,false,true);x+=pw[1];cell([String(c.credits)],x,pw[2],h,7,C.navy,true);x+=pw[2];cell([checkedIds.has(c.id)?'RETAKE':'NEW'],x,pw[3],h,6.8,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+h);});stroke(M,Y+h,W-M,Y+h);Y+=h;});}else{rect(M,Y,CW,40,C.lighter);label('No courses added to pre-advising.',M+10,Y+24,8,C.muted);Y+=40;}
-  rect(M,Y,CW,28,C.lightGreen);stroke(M,Y,W-M,Y,C.green,.8);label('TOTAL PRE-ADVISED CREDITS',M+8,Y+18,7.5,C.navy,true);label(`${n(plannedCreditTotal())} / 14`,W-M-8,Y+19,9,C.green,true,'right');
-  const adv=advisingSelections,aw=[24,62,37,48,137,60,55,CW-423];
-  page('Advising Course Selection','SELECTED TABLES');header(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],aw);
-  if(adv.length){adv.forEach((item,i)=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.time||''),String(item.room||''),String(item.fees||'')];const ls=vals.map((v,j)=>wrap(v,aw[j+1]-8,6.3,j===0));const h=Math.max(25,8+Math.max(...ls.map(a=>a.length))*7.8);if(Y+h>BOTTOM){page('Advising Course Selection (continued)','SELECTED TABLES');header(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],aw);}rect(M,Y,CW,h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,aw[0],h,6.5,C.navy,true);x+=aw[0];ls.forEach((lines,j)=>{cell(lines,x,aw[j+1],h,6.3,j===0?'ink':'muted',j===0,j===0);x+=aw[j+1];});let sx=M;aw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+h);});stroke(M,Y+h,W-M,Y+h);Y+=h;});}else{rect(M,Y,CW,40,C.lighter);label('No offered sections selected.',M+10,Y+24,8,C.muted);}
-  footer();
+  function newPage(){cmds=[];pages.push(cmds);label('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,22,6.5,C.muted,true);label(`${activeDepartment}  /  SELECTED COURSE TABLES`,W-M,22,6.5,C.burgundy,true,'right');rect(M,29,CW,2.5,C.burgundy);Y=39;}
+  function sectionTitle(title,sub=''){label(title,M,Y+11,11,C.navy,true);Y+=17;if(sub){label(sub,M,Y+2,6.2,C.muted);Y+=10;}}
+  function header(labels,widths){rect(M,Y,CW,18,C.navy);let x=M;labels.forEach((v,i)=>{label(v,i===1?x+4:x+widths[i]/2,Y+12,5.3,C.white,true,i===1?'left':'center');x+=widths[i];});Y+=18;}
+  function cell(lines,x,w,h,size=5.7,color='ink',bold=false,left=false){const lead=size+1.1,total=(lines.length-1)*lead+size,base=Y+(h-total)/2+size;lines.forEach((v,i)=>label(v,left?x+4:x+w/2,base+i*lead,size,color,bold,left?'left':'center'));}
+  const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean),pw=[25,310,45,102];
+  const planRows=plans.map(c=>({c,lines:wrap(displayCourseName(c),pw[1]-9,6.5),h:Math.max(13,5+Math.min(2,wrap(displayCourseName(c),pw[1]-9,6.5).length)*7.2)}));
+  const advW=[22,65,35,42,24,130,55,147];
+  const advRows=fees.selected.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.credits),String(item.time||''),String(item.room||''),money(item.tuition)];const ls=vals.map((v,i)=>wrap(v,advW[i+1]-7,5.3,i===0));return {item,ls,h:Math.max(14,5+Math.min(2,Math.max(...ls.map(a=>a.length)))*6.3)};});
+  newPage();
+  sectionTitle('Pre-Advising Plan',`${plans.length} planned course${plans.length===1?'':'s'}`);header(['SL.','COURSE','CR.','TYPE'],pw);
+  if(planRows.length){planRows.forEach((r,i)=>{rect(M,Y,CW,r.h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,pw[0],r.h,5.5,C.navy,true);x+=pw[0];cell(r.lines,x,pw[1],r.h,6.5,C.ink,false,true);x+=pw[1];cell([String(r.c.credits)],x,pw[2],r.h,5.5,C.navy,true);x+=pw[2];cell([checkedIds.has(r.c.id)?'RETAKE':'NEW'],x,pw[3],r.h,5.2,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+r.h);});stroke(M,Y+r.h,W-M,Y+r.h);Y+=r.h;});}else{rect(M,Y,CW,15,C.lighter);label('No courses added to pre-advising.',M+5,Y+10,5.8,C.muted);Y+=15;}
+  rect(M,Y,CW,17,C.lightGreen);label('TOTAL PRE-ADVISED CREDITS',M+5,Y+11,5.8,C.navy,true);label(`${n(plannedCreditTotal())} / 14`,W-M-5,Y+11,6.8,C.green,true,'right');Y+=23;
+  sectionTitle('Advising Course Selection',`${fees.selected.length} selected offered section${fees.selected.length===1?'':'s'}`);header(['SL.','COURSE','SEC.','FACULTY','CR.','TIME','ROOM','TUITION'],advW);
+  if(advRows.length){advRows.forEach((r,i)=>{rect(M,Y,CW,r.h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,advW[0],r.h,5.2,C.navy,true);x+=advW[0];r.ls.forEach((lines,j)=>{cell(lines,x,advW[j+1],r.h,5.3,j===0?'ink':'muted',j===0,j===0);x+=advW[j+1];});let sx=M;advW.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+r.h);});stroke(M,Y+r.h,W-M,Y+r.h);Y+=r.h;});}else{rect(M,Y,CW,15,C.lighter);label('No offered sections selected.',M+5,Y+10,5.8,C.muted);Y+=15;}
+  Y+=7;sectionTitle('Fee Summary');
+  const feeRows=[['Tuition total',money(fees.tuition)],...fees.fixedFees.map(f=>[f.label,money(f.amount)])];
+  const feeCol=(CW-12)/2,feeRowH=13;
+  feeRows.forEach(([name,value],i)=>{const colIndex=i%2,row=Math.floor(i/2),x=M+colIndex*(feeCol+12),yy=Y+row*feeRowH;rect(x,yy,feeCol,feeRowH,i%2?C.lighter:C.pale);label(name,x+4,yy+9,5.5,C.ink,i===0);label(value,x+feeCol-4,yy+9,5.5,C.ink,true,'right');});
+  Y+=Math.ceil(feeRows.length/2)*feeRowH+5;rect(M,Y,CW,19,C.lightGreen);label('GRAND TOTAL',M+6,Y+13,7,C.navy,true);label(`BDT ${money(fees.total)}`,W-M-6,Y+13,7.5,C.green,true,'right');
+  if(Y+19>BOTTOM)throw new Error('The selected tables and fee summary exceed one A4 page.');
   const objects=[],add=v=>(objects.push(v),objects.length),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'),tree=add(''),ids=[];
-  pages.forEach(p=>{const stream=p.join('\n')+'\n',s=add(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`),id=add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${num(W)} ${num(H)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${s} 0 R >>`);ids.push(id);});
+  pages.forEach(p=>{const stream=p.join('\n')+'\n',streamBytes=new TextEncoder().encode(stream),s=add(`<< /Length ${streamBytes.length} >>\nstream\n${stream}endstream`),id=add(`<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${num(W)} ${num(H)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${s} 0 R >>`);ids.push(id);});
   objects[tree-1]=`<< /Type /Pages /Kids [${ids.map(x=>x+' 0 R').join(' ')}] /Count ${ids.length} >>`;
-  const info=add(`<< /Title (${esc('ECE Selected Course Tables - '+activeDepartment)}) /Creator (ECE Online Course Tracker) >>`),root=add(`<< /Type /Catalog /Pages ${tree} 0 R >>`);let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${o}\nendobj\n`;});const xref=pdf.length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('PDF tables downloaded','success');
+  const info=add(`<< /Title (${esc('ECE Selected Course Tables - '+activeDepartment)}) /Creator (ECE Online Course Tracker) >>`),root=add(`<< /Type /Catalog /Pages ${tree} 0 R >>`);let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(new TextEncoder().encode(pdf).length);pdf+=`${i+1} 0 obj\n${o}\nendobj\n`;});const xref=new TextEncoder().encode(pdf).length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.pdf`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('One-page advising PDF downloaded','success');
 }
-
 
 byId('exportJpegBtn').addEventListener('click',()=>{
   try{exportProgressJpeg();}
