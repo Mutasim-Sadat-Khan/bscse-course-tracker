@@ -1837,9 +1837,19 @@ function updatePlusButtons(){
 const spring2027OfferedRows=(()=>{try{return JSON.parse(byId('spring2027-offered-data')?.textContent||'[]')}catch(_){return []}})();
 const expandedPreAdvCourses=new Set();
 function offeredCodeForCourse(course){
-  const label=displayCourseName(course)+' '+(course.course||'');
+  // Lab rows are separate catalogue courses (for example PHY107L), not the
+  // lecture course (PHY107). The old parser extracted only the numeric base
+  // code from labels such as "PHY107 Lab", which showed lecture sections.
+  const label=String(course?.course||displayCourseName(course)||'');
   const match=label.match(/\b([A-Z]{2,4})\s*(\d{3}[A-Z]?)\b/i);
-  return match?(match[1]+match[2]).toUpperCase():'';
+  if(!match)return '';
+  const base=(match[1]+match[2]).replace(/\s+/g,'').toUpperCase();
+  const isLab=/\bLab\s*$/i.test(label.trim());
+  const hasOfferedCode=code=>spring2027OfferedRows.some(row=>String(row.Course||'').replace(/\s+/g,'').toUpperCase()===code);
+  // Prefer the explicit L-suffixed catalogue entry for a course labelled Lab.
+  // Fall back to the base code only when no separate lab entry is offered.
+  if(isLab && hasOfferedCode(base+'L'))return base+'L';
+  return base;
 }
 function renderOfferedSections(course,id,animateExpand=false){
   const code=offeredCodeForCourse(course);
