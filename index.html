@@ -1837,19 +1837,21 @@ function updatePlusButtons(){
 const spring2027OfferedRows=(()=>{try{return JSON.parse(byId('spring2027-offered-data')?.textContent||'[]')}catch(_){return []}})();
 const expandedPreAdvCourses=new Set();
 function offeredCodeForCourse(course){
-  // Lab rows are separate catalogue courses (for example PHY107L), not the
-  // lecture course (PHY107). The old parser extracted only the numeric base
-  // code from labels such as "PHY107 Lab", which showed lecture sections.
-  const label=String(course?.course||displayCourseName(course)||'');
+  // Curriculum lab rows are distinct catalogue courses (e.g. PHY107L).
+  // Detect labs by stable curriculum ID as well as the visible course label.
+  const label=String(course?.course||displayCourseName(course)||'').trim();
   const match=label.match(/\b([A-Z]{2,4})\s*(\d{3}[A-Z]?)\b/i);
   if(!match)return '';
   const base=(match[1]+match[2]).replace(/\s+/g,'').toUpperCase();
-  const isLab=/\bLab\s*$/i.test(label.trim());
-  const hasOfferedCode=code=>spring2027OfferedRows.some(row=>String(row.Course||'').replace(/\s+/g,'').toUpperCase()===code);
-  // Prefer the explicit L-suffixed catalogue entry for a course labelled Lab.
-  // Fall back to the base code only when no separate lab entry is offered.
-  if(isLab && hasOfferedCode(base+'L'))return base+'L';
-  return base;
+  const normalizeCode=value=>String(value??'').replace(/\s+/g,'').toUpperCase();
+  const offeredCodes=new Set(spring2027OfferedRows.map(row=>normalizeCode(row.Course)));
+  const isLab=/_lab$/i.test(String(course?.id||'')) || /\bLAB\b/i.test(label);
+  const labCode=base.endsWith('L')?base:base+'L';
+
+  // Never show lecture sections for a lab. If its distinct lab catalogue
+  // entry is absent, show no sections rather than silently using the lecture.
+  if(isLab)return offeredCodes.has(labCode)?labCode:'';
+  return offeredCodes.has(base)?base:'';
 }
 function renderOfferedSections(course,id,animateExpand=false){
   const code=offeredCodeForCourse(course);
