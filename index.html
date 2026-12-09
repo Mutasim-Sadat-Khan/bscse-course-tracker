@@ -1850,9 +1850,16 @@ function renderAdvisingSelectionTable(){
   const body=byId('advisingSelectionRows');
   if(!section||!body)return;
   section.hidden=advisingSelections.length===0;
-  body.innerHTML=advisingSelections.map((item,index)=>`<tr>
-    <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}</td><td>${esc(item.section)}</td><td>${esc(item.faculty)}</td><td>${esc(item.time)}</td><td>${esc(item.room)}</td><td class="advising-fees">${esc(item.fees||'')}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
-  </tr>`).join('');
+  const money=value=>Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  body.innerHTML=advisingSelections.map((item,index)=>{
+    const code=String(item.courseCode||'').replace(/\\s+/g,'').toUpperCase();
+    const course=COURSES.find(c=>offeredCodeForCourse(c)===code);
+    const credits=Number(course?.credits)||0;
+    const tuition=credits*6500;
+    return `<tr>
+      <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}</td><td>${esc(item.section)}</td><td>${esc(item.faculty)}</td><td>${esc(item.time)}</td><td>${esc(item.room)}</td><td class="advising-fees" data-credits="${credits}">৳${money(tuition)}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
+    </tr>`;
+  }).join('');
 }
 function selectOfferedSection(code,section){
   code=String(code||'').replace(/\s+/g,'').toUpperCase();
@@ -3981,9 +3988,11 @@ onAuthStateChanged(auth,user=>{
   .advising-selection-table thead{display:none!important;}
   .advising-selection-table tbody{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;}
   .advising-selection-table tbody tr{
-    display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px!important;
     grid-template-rows:auto auto auto auto!important;
-    gap:0 12px!important;width:100%!important;min-width:0!important;
+    align-items:start!important;
+    gap:2px 12px!important;width:100%!important;min-width:0!important;
     padding:12px 13px!important;margin:0!important;
     border:1px solid var(--adv-border)!important;border-radius:12px!important;
     background:var(--adv-cell)!important;
@@ -4006,7 +4015,7 @@ onAuthStateChanged(auth,user=>{
   .advising-selection-table tbody td:nth-child(2)::before{content:"Course";font-size:9px!important;}
   .advising-selection-table tbody td:nth-child(3){grid-column:1!important;grid-row:2!important;border:0!important;padding-top:2px!important;color:#176440!important;font-weight:750!important;}
   .advising-selection-table tbody td:nth-child(3)::before{content:"Section";}
-  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:1!important;border:0!important;padding-top:1px!important;}
+  .advising-selection-table tbody td:nth-child(4){grid-column:2!important;grid-row:1!important;border:0!important;padding-top:1px!important;padding-right:2px!important;}
   .advising-selection-table tbody td:nth-child(4)::before{content:"Faculty";}
   .advising-selection-table tbody td:nth-child(5){grid-column:1/-1!important;grid-row:3!important;margin:5px 0!important;padding:9px 10px!important;border:1px solid #cfe5d7!important;border-radius:8px!important;background:#edf8f1!important;color:#174c32!important;font-size:13px!important;font-weight:750!important;white-space:normal!important;}
   .advising-selection-table tbody td:nth-child(5)::before{content:"Class time";color:#527762!important;}
@@ -4014,9 +4023,9 @@ onAuthStateChanged(auth,user=>{
   .advising-selection-table tbody td:nth-child(6)::before{content:"Room";}
   .advising-selection-table tbody td:nth-child(7){grid-column:2!important;grid-row:4!important;border:0!important;padding-bottom:1px!important;}
   .advising-selection-table tbody td:nth-child(7)::before{content:"Fees";}
-  .advising-selection-table tbody td:nth-child(8){grid-column:2!important;grid-row:2!important;align-items:flex-end!important;justify-content:center!important;border:0!important;padding:0!important;}
+  .advising-selection-table tbody td:nth-child(8){grid-column:3!important;grid-row:1!important;align-items:flex-end!important;justify-content:flex-start!important;border:0!important;padding:0!important;}
   .advising-selection-table tbody td:nth-child(8)::before{content:none!important;}
-  .advising-selection-table .advising-remove-btn{width:32px!important;height:32px!important;min-width:32px!important;}
+  .advising-selection-table .advising-remove-btn{width:34px!important;height:34px!important;min-width:34px!important;}
   [data-theme="dark"] .advising-selection-table tbody tr{background:var(--adv-cell)!important;border-color:var(--adv-border)!important;}
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5){background:#203f32!important;border-color:#38664e!important;color:#eafff1!important;}
   [data-theme="dark"] .advising-selection-table tbody td:nth-child(5)::before{color:#b6d9c4!important;}
