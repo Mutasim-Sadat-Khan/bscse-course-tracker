@@ -2033,6 +2033,10 @@ function renderBusSchedule(){
 function saveBusPreference(){
   try{localStorage.setItem(NSU_BUS_PREF_KEY,JSON.stringify(busPreference));}catch(_){}
   renderBusSchedule();
+  // Bus preferences are part of the normal snapshot, so they use the same
+  // local persistence, conflict-safe transaction, and Firestore live listener.
+  revision++;
+  queueAutoSave();
 }
 
 function renderPlanner(animateExpandedId=null){
@@ -2120,6 +2124,7 @@ function getSnapshot() {
   const cse=departmentProgress.CSE, eee=departmentProgress.EEE;
   return {
     version:6, activeDepartment,
+    busPreference:{route:String(busPreference.route||'1'),stop:Number(busPreference.stop)||0},
     departments:{
       CSE:{checkedIds:[...cse.checkedIds].sort(),preAdvisedIds:[...cse.preAdvisedIds],electiveSelections:{...cse.electiveSelections},openElectSelections:{...cse.openElectSelections},advisingSelections:(cse.advisingSelections||[]).map(x=>({...x}))},
       EEE:{checkedIds:[...eee.checkedIds].sort(),preAdvisedIds:[...eee.preAdvisedIds],electiveSelections:{...eee.electiveSelections},openElectSelections:{...eee.openElectSelections},advisingSelections:(eee.advisingSelections||[]).map(x=>({...x}))}
@@ -2233,13 +2238,16 @@ function normalize(snapshot) {
   return {
     version:6,activeDepartment:snapshot.activeDepartment==='EEE'?'EEE':'CSE',
     departments:{CSE:cse,EEE:eee},checkedIds:cse.checkedIds,preAdvisedIds:cse.preAdvisedIds,
-    theme:snapshot.theme==='dark'?'dark':'light',savedAt:snapshot.savedAt||null
+    theme:snapshot.theme==='dark'?'dark':'light',
+    busPreference:(()=>{const pref=snapshot.busPreference||busPreference||{};const route=String(pref.route||'1');const routeData=NSU_BUS_ROUTES[route]||NSU_BUS_ROUTES[1];const stop=Number(pref.stop)||0;return {route:NSU_BUS_ROUTES[route]?route:'1',stop:Number.isInteger(stop)&&stop>=0&&stop<routeData.stops.length?stop:0};})(),
+    savedAt:snapshot.savedAt||null
   };
 }
 function sameSelection(a,b) {
   const x=normalize(a),y=normalize(b);
   if(!x||!y)return false;
-  if(x.theme!==y.theme || x.activeDepartment!==y.activeDepartment)return false;
+  if(x.theme!==y.theme || x.activeDepartment!==y.activeDepartment ||
+     x.busPreference.route!==y.busPreference.route || x.busPreference.stop!==y.busPreference.stop)return false;
   for(const department of ['CSE','EEE']){
     const p=x.departments[department],q=y.departments[department];
     for(const field of ['checkedIds','preAdvisedIds']){
@@ -2270,6 +2278,9 @@ function applySnapshot(snapshot,markAsSaved=true) {
     advisingSelections:(normalized.departments[dep].advisingSelections||[]).map(x=>({...x}))
   };
   applyTheme(normalized.theme);
+  busPreference={...normalized.busPreference};
+  try{localStorage.setItem(NSU_BUS_PREF_KEY,JSON.stringify(busPreference));}catch(_){}
+  renderBusSchedule();
   showDepartment(normalized.activeDepartment);
   if(markAsSaved)savedSnapshot=normalized;
   updateSaveState();
@@ -3750,6 +3761,8 @@ function mergeChanges(baseline,local,remote){
     version:5,
     activeDepartment:mine.activeDepartment!==before.activeDepartment?mine.activeDepartment:theirs.activeDepartment,
     theme:mine.theme!==before.theme?mine.theme:theirs.theme,
+    busPreference:JSON.stringify(mine.busPreference||{route:'1',stop:0})!==JSON.stringify(before.busPreference||{route:'1',stop:0})
+      ?(mine.busPreference||{route:'1',stop:0}):(theirs.busPreference||{route:'1',stop:0}),
     savedAt:new Date().toISOString(),
     departments:{}
   };
@@ -3850,6 +3863,7 @@ async function writeCloud(){
         version:6,activeDepartment:result.activeDepartment,
         departments:result.departments,checkedIds:result.checkedIds,
         preAdvisedIds:result.preAdvisedIds,theme:result.theme,
+        busPreference:result.busPreference,
         savedAt:result.savedAt,updatedAt:serverTimestamp(),syncSerial:serial
       });
     });
