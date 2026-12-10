@@ -1279,6 +1279,66 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   #planTable .plan-offered-table .offered-select-btn{width:29px!important;height:29px!important;min-width:29px!important;padding:0!important;}
 }
 </style>
+
+<style id="three-major-sections-ui">
+  /* Three clearly separated, consistent areas of the tracker. */
+  .major-section{
+    position:relative; margin:30px 0 0; padding:0;
+    border:1px solid #d6e0e5; border-radius:18px;
+    background:rgba(255,255,255,.78);
+    box-shadow:0 8px 28px rgba(28,48,61,.065);
+    overflow:hidden;
+  }
+  .major-section-heading{
+    display:flex; align-items:center; gap:13px;
+    padding:17px 20px;
+    background:linear-gradient(105deg,#edf5f1 0%,#f5f8fb 72%);
+    border-bottom:1px solid #d8e3e1;
+  }
+  .major-section-number{
+    display:grid; place-items:center; flex:0 0 42px; height:42px;
+    border-radius:12px; background:#1b6847; color:#fff;
+    font:850 14px/1 system-ui,sans-serif; letter-spacing:.04em;
+    box-shadow:0 3px 9px rgba(20,91,59,.18);
+  }
+  .major-section-heading h2{
+    margin:0; color:#183e2c;
+    font:800 clamp(19px,2vw,23px)/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;
+    letter-spacing:-.025em;
+  }
+  .major-section-heading p{margin:4px 0 0;color:#667788;font-size:12px;line-height:1.45}
+  .course-map-major>.table-shell{margin:16px;}
+  .course-selection-major>#preadvising{margin:0;padding:0 16px 16px;}
+  .course-selection-major #preadvising>.section-head{margin-top:16px;}
+  .course-selection-major .advising-selection-section{margin-bottom:0!important;}
+  .bus-major-section{padding:0 16px 16px;}
+  .bus-major-section>.major-section-heading{margin:0 -16px 16px;}
+  .bus-major-section .bus-schedule-controls{margin-top:0;}
+  .bus-major-section .bus-schedule-table-wrap{margin-top:12px;}
+  [data-theme="dark"] .major-section{
+    border-color:#405364; background:#172532;
+    box-shadow:0 9px 30px rgba(0,0,0,.22);
+  }
+  [data-theme="dark"] .major-section-heading{
+    background:linear-gradient(105deg,#1d3a31 0%,#1b2b3a 75%);
+    border-bottom-color:#405364;
+  }
+  [data-theme="dark"] .major-section-heading h2{color:#e6f5ec;}
+  [data-theme="dark"] .major-section-heading p{color:#b0c0ce;}
+  [data-theme="dark"] .major-section-number{background:#21865b;color:#f4fff8;}
+  [data-theme="dark"] .course-map-major>.table-shell{border-color:#47596b;}
+  @media(max-width:800px){
+    .major-section{margin-top:22px;border-radius:13px;}
+    .major-section-heading{padding:14px 13px;gap:10px;}
+    .major-section-number{flex-basis:36px;height:36px;border-radius:10px;font-size:12px;}
+    .major-section-heading p{font-size:11px;}
+    .course-map-major>.table-shell{margin:10px;}
+    .course-selection-major>#preadvising{padding:0 10px 10px;}
+    .bus-major-section{padding:0 10px 12px;}
+    .bus-major-section>.major-section-heading{margin:0 -10px 12px;}
+  }
+</style>
+
 </head>
 <body>
 <main>
@@ -1359,6 +1419,11 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <span aria-live="polite" class="save-state" id="saveState">Loading saved progress…</span>
 </section>
 <p class="save-guide" id="saveGuide"><strong>Auto-save:</strong> Changes save automatically. Enable file access when using the offline version. You can export a shareable JPEG or a print-friendly PDF any time.</p>
+<section class="major-section course-map-major" id="courseMapMajor" aria-labelledby="courseMapMajorTitle">
+  <div class="major-section-heading">
+    <span class="major-section-number">01</span>
+    <div><h2 id="courseMapMajorTitle">Course Map</h2><p>Your semester-wise curriculum and completed-credit progress.</p></div>
+  </div>
 <div aria-label="Semester-wise course list" class="table-shell" role="region" tabindex="0">
 <table id="courseTable">
 <colgroup><col style="width:8%"/><col style="width:43%"/><col style="width:6%"/><col style="width:11%"/><col style="width:9%"/><col style="width:16%"/><col style="width:7%"/></colgroup>
@@ -1367,6 +1432,12 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <tfoot><tr><td class="curriculum-total" colspan="2">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" title="Completed credits — sum of checked course credits">0</td><td class="footer-credit-label" colspan="4">← COMPLETED CREDITS</td></tr></tfoot>
 </table>
 </div>
+</section>
+<section class="major-section course-selection-major" id="courseSelectionMajor" aria-labelledby="courseSelectionMajorTitle">
+  <div class="major-section-heading">
+    <span class="major-section-number">02</span>
+    <div><h2 id="courseSelectionMajorTitle">Course Selection</h2><p>Build your pre-advising plan and choose the offered sections for your courses.</p></div>
+  </div>
 <section aria-label="Pre-advising course selection" id="preadvising">
 <div class="section-head">
 <div><h2>Pre-Advising Course Selection</h2><p>Use the green + beside a course above to plan your next semester. Prerequisites must already be completed.</p></div>
@@ -1394,13 +1465,14 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
   </div>
 </section>
+</section>
+<p class="planner-note">Maximum 14 credits, including retakes. CSE 498R and EEE 498R are ordinary 1-credit courses and may be taken alongside other courses. CSE and EEE plans save separately. Prerequisites are checked automatically; for CSE, choose an elective course before adding ELECT1–3.</p>
+</section>
 
-<section class="bus-schedule-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
-  <div class="bus-schedule-heading">
-    <div>
-      <h3 id="busScheduleTitle">NSU Bus Schedules</h3>
-      <p>Choose your NSU bus route and pickup stoppage. Timings are matched automatically to your selected class sections.</p>
-    </div>
+<section class="bus-schedule-section major-section bus-major-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
+  <div class="major-section-heading">
+    <span class="major-section-number">03</span>
+    <div><h2 id="busScheduleTitle">NSU Bus Schedules</h2><p>Choose a route and pickup stoppage that fits your class schedule.</p></div>
   </div>
   <div class="bus-schedule-controls">
     <label>Bus route
@@ -1424,8 +1496,6 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     </table>
   </div>
   <p class="bus-schedule-note" id="busScheduleNote">The return PDF lists departure times from NSU, not arrival times at individual stoppages. All timings are approximate and subject to NSU authority changes.</p>
-</section>
-<p class="planner-note">Maximum 14 credits, including retakes. CSE 498R and EEE 498R are ordinary 1-credit courses and may be taken alongside other courses. Prerequisites are checked automatically; each department's plan saves separately. For CSE, choose an elective course before adding ELECT1–3.</p>
 </section>
 <p class="help" id="helpLocal">Offline progress saves into this HTML file after you grant file access. JPEG and PDF export remain available any time.</p>
 <p class="help" hidden="" id="helpHosted">Progress saves in this browser. <strong>Sign in with Google to sync across devices.</strong></p>
