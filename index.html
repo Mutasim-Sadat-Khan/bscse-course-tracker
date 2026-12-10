@@ -1861,9 +1861,12 @@ function offeredCodeForCourse(course){
 }
 function pairedLabCodeForCourse(course,lectureCode=offeredCodeForCourse(course)){
   const label=String(course?.course||displayCourseName(course)||'');
-  if(!/\\+\\s*(?:CL|IL)\\s*:/i.test(label))return '';
-  const labCode=String(lectureCode||'').replace(/\\s+/g,'').toUpperCase().replace(/L$/,'')+'L';
-  return spring2027OfferedRows.some(row=>String(row.Course||'').replace(/\\s+/g,'').toUpperCase()===labCode)?labCode:'';
+  // CL (combined lecture + 1-credit lab) and IL (integrated lecture + 0-credit lab)
+  // both require the matching lab section. Use normal regex escapes here.
+  if(!/\+\s*(?:CL|IL)\s*:/i.test(label))return '';
+  const normalizeCode=value=>String(value??'').replace(/\s+/g,'').toUpperCase();
+  const labCode=normalizeCode(lectureCode).replace(/L$/,'')+'L';
+  return spring2027OfferedRows.some(row=>normalizeCode(row.Course)===labCode)?labCode:'';
 }
 function renderOfferedSections(course,id,animateExpand=false){
   const code=offeredCodeForCourse(course);
