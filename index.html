@@ -1398,7 +1398,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <section class="bus-schedule-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
   <div class="bus-schedule-heading">
     <div>
-      <h3 id="busScheduleTitle">Bus Schedules</h3>
+      <h3 id="busScheduleTitle">NSU Bus Schedules</h3>
       <p>Choose your NSU bus route and pickup stoppage. Timings are matched automatically to your selected class sections.</p>
     </div>
   </div>
@@ -1885,7 +1885,7 @@ function renderOfferedSections(course,id,animateExpand=false){
   const normalizeTime=value=>String(value??'').replace(/\s+/g,' ').trim().toUpperCase();
   const countLabel=`${rows.length} section${rows.length===1?'':'s'}${paired?' · lecture + lab':''}`;
   const title=paired?`${code} + ${labCode}`:code;
-  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(title)} <span>${countLabel}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Choose</th></tr></thead><tbody>${rows.map(row=>{
+  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(title)} <span>${countLabel}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Choose</th></tr></thead><tbody>${rows.map((row,rowIndex)=>{
     const section=String(row.Section??'').trim();
     const rowTime=String(row.Time??'');
     const labRow=paired?labBySection.get(section):null;
@@ -1906,7 +1906,8 @@ function renderOfferedSections(course,id,animateExpand=false){
     const isConflict=!!conflict&&!conflict.unknown;
     const isUnknown=!!conflict&&conflict.unknown;
     const isUnavailable=isConflict||isUnknown;
-    const rowClass=isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'';
+    const rowShade=paired?`plan-offered-pair-${Math.floor(rowIndex)%2===0?'a':'b'}`:'';
+    const rowClass=[isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'',rowShade].filter(Boolean).join(' ');
     const button=`<button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button>`;
     const lectureRow=`<tr class="${rowClass}" title="${esc(isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td>${paired?'':`<td>${button}</td>`}</tr>`;
     if(!paired)return lectureRow;
@@ -2276,8 +2277,11 @@ function normalizeDepartmentPart(department,part,oldVersion=5) {
     const row=validOffered.get(code+'|'+String(item?.section||''));
     if(!row || advising.some(x=>x.courseCode===code))continue;
     const restored={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
-    const pairedCourse=COURSES.find(c=>offeredCodeForCourse(c)===code);
-    const labCode=pairedLabCodeForCourse(pairedCourse,code);
+    // Normalize both departments independently. `COURSES` points only to the
+    // currently visible department, so using it here could not find an EEE
+    // course while the user was viewing CSE (or vice versa).
+    const pairedCourse=DEPARTMENT_COURSES[department].find(c=>offeredCodeForCourse(c)===code);
+    const labCode=pairedCourse?pairedLabCodeForCourse(pairedCourse,code):'';
     if(labCode){
       const lab=validOffered.get(labCode+'|'+String(row.Section||''));
       if(!lab)continue;
@@ -4129,8 +4133,25 @@ window.addEventListener('online',()=>{
   if(!state.ready){connectAccount(state.user);return;}
   if(!state.unsubscribe)startListener();
   if(state.pending)scheduleCloud();
-  else status('Reconnected · listening for live updates','checking');
+  else checkCloudUpdates();
 });
+// Mobile browsers may suspend a background tab's Firestore listener. When a
+// device returns to the foreground, fetch the server copy immediately so it
+// catches up even if the realtime connection was paused by iOS.
+let foregroundRefreshAt=0;
+function refreshWhenForegrounded(){
+  if(!state.user||!state.ready||document.visibilityState==='hidden')return;
+  const now=Date.now();
+  if(now-foregroundRefreshAt<1200)return;
+  foregroundRefreshAt=now;
+  if(!state.unsubscribe)startListener();
+  checkCloudUpdates();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')refreshWhenForegrounded();
+});
+window.addEventListener('pageshow',refreshWhenForegrounded);
+window.addEventListener('focus',refreshWhenForegrounded);
 onAuthStateChanged(auth,user=>{
   if(user){connectAccount(user);}
   else{
@@ -4308,6 +4329,20 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 }
 </style>
 
+
+<style id="paired-offered-section-row-shading">
+/* Keep each lecture/lab pair visually grouped, then alternate the shade per pair. */
+.plan-offered-table tr.plan-offered-pair-a:not(.is-advising-selected) td{background:#fff!important;}
+.plan-offered-table tr.plan-offered-pair-b:not(.is-advising-selected) td{background:#f3f7f5!important;}
+[data-theme="dark"] .plan-offered-table tr.plan-offered-pair-a:not(.is-advising-selected) td{background:#1c2c3b!important;}
+[data-theme="dark"] .plan-offered-table tr.plan-offered-pair-b:not(.is-advising-selected) td{background:#223444!important;}
+@media(max-width:650px){
+  .plan-offered-table tr.plan-offered-pair-a{background:#fff!important;}
+  .plan-offered-table tr.plan-offered-pair-b{background:#f3f7f5!important;}
+  [data-theme="dark"] .plan-offered-table tr.plan-offered-pair-a{background:#1c2c3b!important;}
+  [data-theme="dark"] .plan-offered-table tr.plan-offered-pair-b{background:#223444!important;}
+}
+</style>
 </body>
 </html>
 
