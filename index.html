@@ -694,6 +694,12 @@
   #advisingSelectionSection .advising-selection-heading{padding:12px 13px;gap:6px}
   #advisingSelectionSection .advising-selection-heading h3{font-size:16px}
 }
+
+.plan-offered-pair-action{vertical-align:middle;text-align:center}
+.plan-offered-pair-action .offered-select-btn{margin:auto}
+.plan-offered-lab-row td:first-child{padding-left:22px}
+.plan-lab-label,.advising-lab-sub{opacity:.78;font-size:.88em}
+.advising-lab-sub{margin-top:3px}
 </style>
 
 <style id="department-left-alignment-fix">
@@ -1853,39 +1859,56 @@ function offeredCodeForCourse(course){
   if(isLab)return offeredCodes.has(labCode)?labCode:'';
   return offeredCodes.has(base)?base:'';
 }
+function pairedLabCodeForCourse(course,lectureCode=offeredCodeForCourse(course)){
+  const label=String(course?.course||displayCourseName(course)||'');
+  if(!/\\+\\s*(?:CL|IL)\\s*:/i.test(label))return '';
+  const labCode=String(lectureCode||'').replace(/\\s+/g,'').toUpperCase().replace(/L$/,'')+'L';
+  return spring2027OfferedRows.some(row=>String(row.Course||'').replace(/\\s+/g,'').toUpperCase()===labCode)?labCode:'';
+}
 function renderOfferedSections(course,id,animateExpand=false){
   const code=offeredCodeForCourse(course);
-  const matches=code?spring2027OfferedRows.filter(row=>String(row.Course||'').replace(/\s+/g,'').toUpperCase()===code):[];
-  if(!matches.length)return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-empty">No Spring 2027 offered sections found${code?' for '+esc(code):' for this course'}.</div></td></tr>`;
-  const selected=advisingSelections.find(item=>String(item.courseCode||'').replace(/\s+/g,'').toUpperCase()===code);
+  const labCode=pairedLabCodeForCourse(course,code);
+  const normalizeCode=value=>String(value||'').replace(/\s+/g,'').toUpperCase();
+  const matches=code?spring2027OfferedRows.filter(row=>normalizeCode(row.Course)===code):[];
+  const labRows=labCode?spring2027OfferedRows.filter(row=>normalizeCode(row.Course)===labCode):[];
+  const labBySection=new Map(labRows.map(row=>[String(row.Section??'').trim(),row]));
+  const paired=!!labCode;
+  const rows=paired?matches.filter(row=>labBySection.has(String(row.Section??'').trim())):matches;
+  if(!rows.length){
+    const detail=paired?`matching lecture/lab sections for ${code} + ${labCode}`:`offered sections for ${code||'this course'}`;
+    return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-empty">No Spring 2027 ${detail} found.</div></td></tr>`;
+  }
+  const selected=advisingSelections.find(item=>normalizeCode(item.courseCode)===code);
   const normalizeTime=value=>String(value??'').replace(/\s+/g,' ').trim().toUpperCase();
-  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(code)} <span>${matches.length} section${matches.length===1?'':'s'}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Choose</th></tr></thead><tbody>${matches.map(row=>{
-    const section=String(row.Section??'');
+  const countLabel=`${rows.length} section${rows.length===1?'':'s'}${paired?' · lecture + lab':''}`;
+  const title=paired?`${code} + ${labCode}`:code;
+  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(title)} <span>${countLabel}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Choose</th></tr></thead><tbody>${rows.map(row=>{
+    const section=String(row.Section??'').trim();
     const rowTime=String(row.Time??'');
-    // A selected section is identified by its actual catalogue row, not time
-    // alone. Multiple faculty/sections can share a time; only the exact chosen
-    // section should be green and expose the remove (×) action.
-    const sameSection=String(selected?.section??'').trim()===section.trim();
+    const labRow=paired?labBySection.get(section):null;
+    const labTime=String(labRow?.Time??'');
+    const sameSection=String(selected?.section??'').trim()===section;
     const sameTime=normalizeTime(selected?.time)===normalizeTime(rowTime);
+    const sameLabSection=!paired||String(selected?.labSection??'').trim()===section;
+    const sameLabTime=!paired||normalizeTime(selected?.labTime)===normalizeTime(labTime);
     const selectedFaculty=String(selected?.faculty??'').trim().toUpperCase();
     const rowFaculty=String(row.Faculty??'').trim().toUpperCase();
-    const selectedRoom=String(selected?.room??'').trim().toUpperCase();
-    const rowRoom=String(row.Room??'').trim().toUpperCase();
-    // Older saved plans may not contain faculty/room. Match on the stable
-    // section + time first, and use faculty/room only when both sides exist.
     const sameFaculty=!selectedFaculty||!rowFaculty||selectedFaculty===rowFaculty;
-    const sameRoom=!selectedRoom||!rowRoom||selectedRoom===rowRoom;
-    const isSelected=!!selected&&sameSection&&sameTime&&sameFaculty&&sameRoom;
-    const candidate={courseCode:code,time:rowTime};
-    // Do not ignore this course here: another section of this same course may
-    // have the same/overlapping time and must be shown as a conflict.
+    const selectedLabFaculty=String(selected?.labFaculty??'').trim().toUpperCase();
+    const rowLabFaculty=String(labRow?.Faculty??'').trim().toUpperCase();
+    const sameLabFaculty=!paired||!selectedLabFaculty||!rowLabFaculty||selectedLabFaculty===rowLabFaculty;
+    const isSelected=!!selected&&sameSection&&sameTime&&sameFaculty&&sameLabSection&&sameLabTime&&sameLabFaculty;
+    const candidate={courseCode:code,time:rowTime,labTime};
     const conflict=isSelected?null:findAdvisingConflict(candidate);
     const isConflict=!!conflict&&!conflict.unknown;
     const isUnknown=!!conflict&&conflict.unknown;
     const isUnavailable=isConflict||isUnknown;
     const rowClass=isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'';
-    const title=isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`;
-    return `<tr class="${rowClass}" title="${esc(title)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td><td><button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button></td></tr>`;
+    const button=`<button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button>`;
+    const lectureRow=`<tr class="${rowClass}" title="${esc(isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td>${paired?'':`<td>${button}</td>`}</tr>`;
+    if(!paired)return lectureRow;
+    const labRowHtml=`<tr class="${rowClass} plan-offered-lab-row" title="${esc(`${labCode} lab section ${section}`)}"><td>${esc(section)} <span class="plan-lab-label">(lab)</span></td><td>${esc(labRow.Faculty)}</td><td>${esc(labTime)}</td></tr>`;
+    return `${lectureRow.replace('</tr>','')}<td rowspan="2" class="plan-offered-pair-action">${button}</td></tr>${labRowHtml}`;
   }).join('')}</tbody></table></div></div></td></tr>`;
 }
 function renderAdvisingSelectionTable(){
@@ -1895,40 +1918,51 @@ function renderAdvisingSelectionTable(){
   section.hidden=advisingSelections.length===0;
   const money=value=>Number(value||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   body.innerHTML=advisingSelections.map((item,index)=>{
-    const code=String(item.courseCode||'').replace(/\\s+/g,'').toUpperCase();
+    const code=String(item.courseCode||'').replace(/\s+/g,'').toUpperCase();
     const course=COURSES.find(c=>offeredCodeForCourse(c)===code);
     const credits=Number(course?.credits)||0;
     const tuition=credits*6500;
+    const sectionText=item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:item.section;
+    const facultyText=item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:item.faculty;
+    const timeText=item.labCourseCode?`${item.time} | ${item.labTime}`:item.time;
+    const roomText=item.labCourseCode?`${item.room} / ${item.labRoom}`:item.room;
     return `<tr>
-      <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}</td><td>${esc(item.section)}</td><td>${esc(item.faculty)}</td><td>${esc(item.time)}</td><td>${esc(item.room)}</td><td class="advising-fees" data-credits="${credits}">৳${money(tuition)}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
+      <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}${item.labCourseCode?`<div class="advising-lab-sub">${esc(item.labCourseCode)}</div>`:''}</td><td>${esc(sectionText)}</td><td>${esc(facultyText)}</td><td>${esc(timeText)}</td><td>${esc(roomText)}</td><td class="advising-fees" data-credits="${credits}">৳${money(tuition)}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
     </tr>`;
   }).join('');
 }
+
 function selectOfferedSection(code,section){
   code=String(code||'').replace(/\s+/g,'').toUpperCase();
-  section=String(section??'');
-  const row=spring2027OfferedRows.find(item=>String(item.Course||'').replace(/\s+/g,'').toUpperCase()===code&&String(item.Section??'')===section);
+  section=String(section??'').trim();
+  const row=spring2027OfferedRows.find(item=>String(item.Course||'').replace(/\s+/g,'').toUpperCase()===code&&String(item.Section??'').trim()===section);
   if(!row){console.warn('Offered section could not be matched:',{code,section});announcePlan(`Could not find ${code} section ${section} in the Spring 2027 catalogue.`,'error');return;}
+  const course=COURSES.find(item=>offeredCodeForCourse(item)===code);
+  const labCode=pairedLabCodeForCourse(course,code);
+  const labRow=labCode?spring2027OfferedRows.find(item=>String(item.Course||'').replace(/\s+/g,'').toUpperCase()===labCode&&String(item.Section??'').trim()===section):null;
+  if(labCode&&!labRow){announcePlan(`Cannot add ${code} section ${section}: matching ${labCode} lab section ${section} is not offered.`,'error');return;}
   const existing=advisingSelections.findIndex(item=>String(item.courseCode).toUpperCase()===code);
-  const item={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
+  const item={
+    courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:'',
+    ...(labRow?{labCourseCode:labCode,labSection:String(labRow.Section??''),labFaculty:String(labRow.Faculty??''),labTime:String(labRow.Time??''),labRoom:String(labRow.Room??'')}:{})
+  };
   const conflict=findAdvisingConflict(item,code);
   if(conflict){
-    if(conflict.unknown){announcePlan(`Cannot add ${code} section ${section}: its time or another selected course's time is TBA/unsupported, so a clash cannot be ruled out.`,'error');return;}
-    announcePlan(`${code} section ${section} conflicts with ${conflict.item.courseCode} section ${conflict.item.section} (${conflict.item.time}). Choose a different section.`,'error');
+    if(conflict.unknown){announcePlan(`Cannot add ${code} section ${section}: the lecture or lab time, or another selected course's time, is TBA/unsupported, so a clash cannot be ruled out.`,'error');return;}
+    announcePlan(`${code}${labCode?' + '+labCode:''} section ${section} conflicts with ${conflict.item.courseCode} section ${conflict.item.section} (${conflict.item.time}). Choose a different section.`,'error');
     return;
   }
   if(existing>=0)advisingSelections.splice(existing,1,item);else advisingSelections.push(item);
-  // Reveal and paint the destination table immediately; this is independent of cloud sync.
   const target=byId('advisingSelectionSection');
   if(target){target.hidden=false;target.removeAttribute('hidden');}
   renderAdvisingSelectionTable();
   revision++;
   captureActiveDepartment();
   queueAutoSave();
-  // Re-render the offered rows so the chosen section is visibly highlighted.
   renderPlanner();
-  announcePlan(`${code} section ${section} ${existing>=0?'updated':'added'} to Advising Course Selection.`,'success');
+  announcePlan(`${code}${labCode?' + '+labCode:''} section ${section} ${existing>=0?'updated':'added'} to Advising Course Selection.`,'success');
 }
+
 function removeAdvisingSelection(code){
   const index=advisingSelections.findIndex(item=>item.courseCode===code);
   if(index<0)return;
@@ -1997,11 +2031,14 @@ function renderBusSchedule(){
   const byDay=new Map();
   const unsupported=[];
   for(const item of advisingSelections){
-    const parsed=parseOfferedSchedule(item.time);
-    if(!parsed){unsupported.push(item.courseCode);continue;}
-    for(const day of parsed.days){
-      if(!byDay.has(day))byDay.set(day,[]);
-      byDay.get(day).push({courseCode:item.courseCode,time:item.time,start:parsed.start,end:parsed.end});
+    const classTimes=[item.time,...(item.labTime?[item.labTime]:[])];
+    for(const classTime of classTimes){
+      const parsed=parseOfferedSchedule(classTime);
+      if(!parsed){unsupported.push(item.courseCode);continue;}
+      for(const day of parsed.days){
+        if(!byDay.has(day))byDay.set(day,[]);
+        byDay.get(day).push({courseCode:item.courseCode,time:classTime,start:parsed.start,end:parsed.end});
+      }
     }
   }
   const orderedDays=NSU_BUS_DAYS.filter(([code])=>byDay.has(code));
@@ -2173,17 +2210,21 @@ function schedulesOverlap(a,b){
   return sameStart||sameEnd||intervalsOverlap;
 }
 function findAdvisingConflict(candidate,ignoreCourseCode=null){
-  if(!parseOfferedSchedule(candidate.time))return {unknown:true,item:candidate};
+  const candidateTimes=[candidate.time,...(candidate.labTime?[candidate.labTime]:[])];
+  for(const time of candidateTimes)if(!parseOfferedSchedule(time))return {unknown:true,item:candidate};
   for(const current of advisingSelections){
-    // During rendering, compare against every selected section, including a
-    // different faculty/section of the same course. During replacement only,
-    // selectOfferedSection passes that course code to ignore its old selection.
     if(ignoreCourseCode!==null && String(current.courseCode).replace(/\s+/g,'').toUpperCase()===String(ignoreCourseCode).replace(/\s+/g,'').toUpperCase())continue;
-    if(!parseOfferedSchedule(current.time))return {unknown:true,item:current};
-    if(schedulesOverlap(candidate.time,current.time))return {unknown:false,item:current};
+    const currentTimes=[current.time,...(current.labTime?[current.labTime]:[])];
+    for(const time of currentTimes)if(!parseOfferedSchedule(time))return {unknown:true,item:current};
+    for(const candidateTime of candidateTimes){
+      for(const currentTime of currentTimes){
+        if(schedulesOverlap(candidateTime,currentTime))return {unknown:false,item:current};
+      }
+    }
   }
   return null;
 }
+
 function normalizeDepartmentPart(department,part,oldVersion=5) {
   const list=DEPARTMENT_COURSES[department];
   const known=new Map(list.map(c=>[c.id,c]));
@@ -2232,9 +2273,20 @@ function normalizeDepartmentPart(department,part,oldVersion=5) {
     const row=validOffered.get(code+'|'+String(item?.section||''));
     if(!row || advising.some(x=>x.courseCode===code))continue;
     const restored={courseCode:code,section:String(row.Section??''),faculty:String(row.Faculty??''),time:String(row.Time??''),room:String(row.Room??''),fees:''};
-    // Older saved copies may contain timetable clashes. Normalize them safely
-    // and deterministically rather than restoring an impossible timetable.
-    if(!parseOfferedSchedule(restored.time)||advising.some(existing=>schedulesOverlap(existing.time,restored.time)))continue;
+    const pairedCourse=COURSES.find(c=>offeredCodeForCourse(c)===code);
+    const labCode=pairedLabCodeForCourse(pairedCourse,code);
+    if(labCode){
+      const lab=validOffered.get(labCode+'|'+String(row.Section||''));
+      if(!lab)continue;
+      Object.assign(restored,{labCourseCode:labCode,labSection:String(lab.Section??''),labFaculty:String(lab.Faculty??''),labTime:String(lab.Time??''),labRoom:String(lab.Room??'')});
+    }
+    // Restore both lecture and lab as one atomic selection and validate every time.
+    const candidateTimes=[restored.time,...(restored.labTime?[restored.labTime]:[])];
+    const conflicts= candidateTimes.some(time=>!parseOfferedSchedule(time)) || advising.some(existing=>{
+      const existingTimes=[existing.time,...(existing.labTime?[existing.labTime]:[])];
+      return candidateTimes.some(time=>existingTimes.some(other=>schedulesOverlap(time,other)));
+    });
+    if(conflicts)continue;
     advising.push(restored);
   }
   advising.sort((a,b)=>a.courseCode.localeCompare(b.courseCode));
@@ -3212,7 +3264,7 @@ function exportProgressPdf() {
     const widths=[25,63,34,45,145,55,55,CW-422];
     tableHeader(['SL.','COURSE','SEC.','FACULTY','TIME','ROOM','FEES',''],widths,25,6.7);
     advisingSelections.forEach((item,index)=>{
-      const vals=[String(index+1),item.courseCode,item.section,item.faculty,item.time,item.room,item.fees||'',''];
+      const vals=[String(index+1),item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:item.courseCode,item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:item.section,item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:item.faculty,item.labCourseCode?`${item.time} | ${item.labTime}`:item.time,item.labCourseCode?`${item.room} / ${item.labRoom}`:item.room,item.fees||'',''];
       const layouts=vals.map((v,i)=>splitLines(v,widths[i]-8,6.8,i===1));
       const h=Math.max(27,...layouts.map(a=>a.length*8.2+8));
       rect(M,Y,CW,h,index%2?C.lighter:C.white);
@@ -3318,7 +3370,7 @@ function exportProgressJpeg() {
   });
   const advisingWidths=[70,190,90,150,400,170,160,250];
   const advisingLayout=advisingSelections.map(item=>{
-    const values=[String(item.courseCode),String(item.section),String(item.faculty),String(item.time),String(item.room),String(item.fees||'')];
+    const values=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty),item.labCourseCode?`${item.time} | ${item.labTime}`:String(item.time),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room),String(item.fees||'')];
     const widths=advisingWidths.slice(1,7);
     const lines=values.map((v,i)=>splitLines(v,widths[i]-18,18,i===0));
     return {lines,h:Math.max(54,22+Math.max(...lines.map(a=>a.length))*23)};
@@ -3572,7 +3624,7 @@ function exportAdvisingTablesJpeg() {
   const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean);
   const pw=[90,1000,110,220],aw=[60,210,80,120,65,400,180,365];
   const planRows=plans.map(c=>{const l=wrap(displayCourseName(c),pw[1]-30,24);return {c,l,h:Math.max(58,24+l.length*30)};});
-  const advRows=fees.selected.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.credits),String(item.time||''),String(item.room||''),money(item.tuition)];const widths=aw.slice(1);const ls=vals.map((v,i)=>wrap(v,widths[i]-18,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
+  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),item.labCourseCode?`${item.time} | ${item.labTime}`:String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const widths=aw.slice(1);const ls=vals.map((v,i)=>wrap(v,widths[i]-18,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
   const feeH=48+fees.fixedFees.length*34+48+36;
   const planH=90+58+planRows.reduce((sum,r)=>sum+r.h,0)+68;
   const advH=90+58+Math.max(1,advRows.length)*58+advRows.reduce((sum,r)=>sum+r.h-58,0)+feeH+65;
@@ -3623,7 +3675,7 @@ function exportAdvisingTablesPdf() {
   const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean),pw=[25,310,45,102];
   const planRows=plans.map(c=>({c,lines:wrap(displayCourseName(c),pw[1]-9,6.5),h:Math.max(13,5+Math.min(2,wrap(displayCourseName(c),pw[1]-9,6.5).length)*7.2)}));
   const advW=[22,65,35,42,24,130,55,147];
-  const advRows=fees.selected.map(item=>{const vals=[String(item.courseCode||''),String(item.section||''),String(item.faculty||''),String(item.credits),String(item.time||''),String(item.room||''),money(item.tuition)];const ls=vals.map((v,i)=>wrap(v,advW[i+1]-7,5.3,i===0));return {item,ls,h:Math.max(14,5+Math.min(2,Math.max(...ls.map(a=>a.length)))*6.3)};});
+  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),item.labCourseCode?`${item.time} | ${item.labTime}`:String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const ls=vals.map((v,i)=>wrap(v,advW[i+1]-7,5.3,i===0));return {item,ls,h:Math.max(14,5+Math.min(2,Math.max(...ls.map(a=>a.length)))*6.3)};});
   newPage();
   sectionTitle('Pre-Advising Plan',`${plans.length} planned course${plans.length===1?'':'s'}`);header(['SL.','COURSE','CR.','TYPE'],pw);
   if(planRows.length){planRows.forEach((r,i)=>{rect(M,Y,CW,r.h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,pw[0],r.h,5.5,C.navy,true);x+=pw[0];cell(r.lines,x,pw[1],r.h,6.5,C.ink,false,true);x+=pw[1];cell([String(r.c.credits)],x,pw[2],r.h,5.5,C.navy,true);x+=pw[2];cell([checkedIds.has(r.c.id)?'RETAKE':'NEW'],x,pw[3],r.h,5.2,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+r.h);});stroke(M,Y+r.h,W-M,Y+r.h);Y+=r.h;});}else{rect(M,Y,CW,15,C.lighter);label('No courses added to pre-advising.',M+5,Y+10,5.8,C.muted);Y+=15;}
