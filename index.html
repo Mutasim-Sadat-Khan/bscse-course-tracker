@@ -4413,6 +4413,60 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   [data-theme="dark"] .plan-offered-table tr.plan-offered-pair-b{background:#223444!important;}
 }
 </style>
+
+<style id="mobile-table-fit-final-fix">
+/* Keep the original curriculum table design; constrain its shell to the section's
+   inner width so the final action column is not clipped on narrow phones. */
+@media screen and (max-width:700px) {
+  .course-map-major { min-width:0!important; width:100%!important; }
+  .course-map-major > .table-shell {
+    box-sizing:border-box!important;width:auto!important;max-width:calc(100% - 20px)!important;
+    min-width:0!important;margin:10px!important;
+  }
+  #courseTable {box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;}
+  #courseTable th,#courseTable td {min-width:0!important;}
+}
+/* Restore the nested offered-sections catalogue's compact card layout. */
+@media screen and (max-width:650px) {
+  #planTable .plan-offered-scroll {display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow:visible!important;}
+  #planTable .plan-offered-table,#planTable .plan-offered-table tbody {
+    display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;table-layout:auto!important;
+  }
+  #planTable .plan-offered-table thead {display:none!important;}
+  #planTable .plan-offered-table tbody {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;}
+  #planTable .plan-offered-table tbody tr {
+    display:grid!important;grid-template-columns:minmax(54px,.55fr) minmax(0,1fr) 38px!important;
+    grid-template-rows:auto auto!important;align-items:center!important;gap:4px 10px!important;
+    width:100%!important;min-width:0!important;padding:10px 11px!important;margin:0!important;
+    border:1px solid #cbd5df!important;border-radius:10px!important;overflow:hidden!important;
+  }
+  #planTable .plan-offered-table tbody td {
+    display:flex!important;flex-direction:column!important;min-width:0!important;width:auto!important;
+    padding:2px 0!important;margin:0!important;border:0!important;background:transparent!important;
+    font:500 12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif!important;overflow-wrap:anywhere!important;
+  }
+  #planTable .plan-offered-table tbody td:nth-child(1) {grid-column:1!important;grid-row:1 / span 2!important;justify-content:center!important;font-size:15px!important;font-weight:800!important;}
+  #planTable .plan-offered-table tbody td:nth-child(1)::before {content:"Section";}
+  #planTable .plan-offered-table tbody td:nth-child(2) {grid-column:2!important;grid-row:1!important;}
+  #planTable .plan-offered-table tbody td:nth-child(2)::before {content:"Faculty";}
+  #planTable .plan-offered-table tbody td:nth-child(3) {grid-column:2!important;grid-row:2!important;white-space:normal!important;}
+  #planTable .plan-offered-table tbody td:nth-child(3)::before {content:"Time";}
+  #planTable .plan-offered-table tbody td:nth-child(4) {grid-column:3!important;grid-row:1 / span 2!important;align-items:center!important;justify-content:center!important;}
+  #planTable .plan-offered-table tbody td:nth-child(4)::before {content:none!important;}
+  #planTable .plan-offered-table .offered-select-btn {width:32px!important;height:32px!important;min-width:32px!important;}
+}
+/* Allow weekday names to wrap inside their own column. */
+@media screen and (max-width:650px) {
+  .bus-schedule-table th:nth-child(1),.bus-schedule-table td:nth-child(1) {
+    width:20%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+  }
+  .bus-schedule-table th:nth-child(2),.bus-schedule-table td:nth-child(2) {width:32%!important;}
+  .bus-schedule-table th:nth-child(3),.bus-schedule-table td:nth-child(3),
+  .bus-schedule-table th:nth-child(4),.bus-schedule-table td:nth-child(4) {width:24%!important;}
+  .bus-schedule-table td {min-width:0!important;}
+}
+</style>
+
 </body>
 </html>
 
