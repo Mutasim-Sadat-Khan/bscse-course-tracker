@@ -4566,6 +4566,119 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 }
 </style>
 
+
+<style id="mobile-offered-sections-table-cell-fix">
+/*
+  Fix the offered-sections table on phones.
+  Earlier mobile card rules target #planTable .plan-offered-table tbody td
+  with higher specificity than the previous table reset, leaving each cell
+  as a flex item inside a table row. That collapses all body content into
+  the first visible column. Restore genuine table-cell layout here.
+*/
+@media screen and (max-width: 700px) {
+  #planTable .plan-offered-detail > td {
+    display: table-cell !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  #planTable .plan-offered-wrap,
+  #planTable .plan-offered-scroll {
+    box-sizing: border-box !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #planTable .plan-offered-scroll {
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+
+  #planTable .plan-offered-table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+  }
+
+  #planTable .plan-offered-table > thead {
+    display: table-header-group !important;
+  }
+
+  #planTable .plan-offered-table > tbody {
+    display: table-row-group !important;
+    width: 100% !important;
+  }
+
+  #planTable .plan-offered-table > tbody > tr {
+    display: table-row !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  #planTable .plan-offered-table > thead > tr > th,
+  #planTable .plan-offered-table > tbody > tr > td {
+    display: table-cell !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    padding: 7px 5px !important;
+    font-size: clamp(10px, 2.9vw, 12px) !important;
+    line-height: 1.35 !important;
+    white-space: normal !important;
+    word-break: normal !important;
+    overflow-wrap: anywhere !important;
+    vertical-align: middle !important;
+  }
+
+  #planTable .plan-offered-table > thead > tr > th:nth-child(1),
+  #planTable .plan-offered-table > tbody > tr > td:nth-child(1) {
+    width: 16% !important;
+    text-align: left !important;
+  }
+
+  #planTable .plan-offered-table > thead > tr > th:nth-child(2),
+  #planTable .plan-offered-table > tbody > tr > td:nth-child(2) {
+    width: 20% !important;
+    text-align: left !important;
+  }
+
+  #planTable .plan-offered-table > thead > tr > th:nth-child(3),
+  #planTable .plan-offered-table > tbody > tr > td:nth-child(3) {
+    width: 48% !important;
+    text-align: left !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  #planTable .plan-offered-table > thead > tr > th:nth-child(4),
+  #planTable .plan-offered-table > tbody > tr > td:nth-child(4) {
+    width: 16% !important;
+    text-align: center !important;
+  }
+
+  #planTable .plan-offered-table > tbody > tr > td::before {
+    content: none !important;
+    display: none !important;
+  }
+
+  #planTable .plan-offered-table .offered-select-btn {
+    width: 29px !important;
+    height: 29px !important;
+    min-width: 29px !important;
+    padding: 0 !important;
+  }
+}
+</style>
+
 </body>
 </html>
 
