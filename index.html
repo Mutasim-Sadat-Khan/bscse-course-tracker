@@ -1353,9 +1353,11 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .suggested-table .suggested-empty{padding:17px;text-align:center;color:var(--muted);font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f8fafb}
   .suggested-table .suggested-add-button{background:#198455}
   .suggested-table .suggested-add-button:hover{background:#106d44}
+  .suggested-table .suggested-add-button:disabled{background:#a6b7ad;color:#fff;opacity:1;cursor:not-allowed;box-shadow:none}
   [data-theme="dark"] .suggested-courses-heading h3{color:#e4f6ea}
   [data-theme="dark"] .suggested-table td.suggested-course,[data-theme="dark"] .suggested-table td.suggested-credit,[data-theme="dark"] .suggested-table td.suggested-prereq{color:var(--course-dark,#e8eef5)}
   [data-theme="dark"] .suggested-credit-summary{background:#1f3e30;color:#9ef4c3;border-color:#3d7557}
+  [data-theme="dark"] .suggested-table .suggested-add-button:disabled{background:#63766d;color:#fff}
   [data-theme="dark"] .suggested-table .suggested-empty{background:#172531;color:#c1cfdb}
   @media(max-width:800px){
     .suggested-courses-panel{margin:0 10px 12px}
@@ -1482,7 +1484,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   <div class="suggested-courses-heading">
     <div>
       <h3 id="suggestedCoursesTitle">Suggested Courses</h3>
-      <p>Eligible courses are listed in Course Map order. Add a suggestion to include it in Pre-Advising and highlight its Course Map row in yellow.</p>
+      <p>Eligible courses are listed in Course Map order, up to 14 suggested credits. Add buttons are disabled when your Pre-Advising plan has no room.</p>
     </div>
     <span class="suggested-credit-summary" id="suggestedCreditSummary">0 / 14 credits suggested</span>
   </div>
@@ -2220,43 +2222,48 @@ function saveBusPreference(){
 }
 
 function suggestedCourseCandidates(){
-  // Suggestions are derived from completed courses and the unused portion of
-  // the existing 14-credit pre-advising limit. The curriculum array preserves
-  // the exact top-to-bottom order shown in the Course Map.
-  const available=Math.max(0,Math.round((planCreditLimit()-plannedCreditTotal())*10)/10);
+  // The recommendation list has its own 14-credit cap. It must not disappear
+  // when the separate Pre-Advising plan is already full.
+  const suggestionLimit=STANDARD_PLAN_CREDIT_LIMIT;
   const courses=[];
   let credits=0;
   for(const course of COURSES){
     if(checkedIds.has(course.id)||preAdvisedIds.includes(course.id))continue;
     if(getMissingRequirements(course).length)continue;
     const courseCredits=Math.max(0,Number(course.credits)||0);
-    if(credits+courseCredits>available+1e-8)continue;
+    // Keep the Course Map order while skipping any course that would push the
+    // recommendation total over 14 credits.
+    if(credits+courseCredits>suggestionLimit+1e-8)continue;
     courses.push(course);
     credits=Math.round((credits+courseCredits)*10)/10;
   }
-  return {courses,credits,available};
+  const planAvailable=Math.max(0,Math.round((planCreditLimit()-plannedCreditTotal())*10)/10);
+  return {courses,credits,available:planAvailable,limit:suggestionLimit};
 }
+
 function renderSuggestedCourses(){
   const body=byId('suggestedCourseRows');
   if(!body)return;
-  const {courses,credits,available}=suggestedCourseCandidates();
+  const {courses,credits,available,limit}=suggestedCourseCandidates();
   const summary=byId('suggestedCreditSummary');
-  if(summary)summary.textContent=`${n(credits)} / ${n(available)} credits suggested`;
+  if(summary)summary.textContent=`${n(credits)} / ${n(limit)} credits suggested`;
   if(!courses.length){
-    const message=available<=0
-      ?'Your 14-credit pre-advising plan is full. Remove a planned course to make room for more suggestions.'
-      :'No additional courses are currently eligible within the remaining pre-advising credits.';
-    body.innerHTML=`<tr><td class="suggested-empty" colspan="4">${esc(message)}</td></tr>`;
+    body.innerHTML='<tr><td class="suggested-empty" colspan="4">No additional courses are currently eligible based on your completed courses and selected electives.</td></tr>';
     return;
   }
   body.innerHTML=courses.map(course=>{
     const name=displayCourseName(course);
     const prerequisite=String(course.prerequisite||'').trim()||'—';
+    const courseCredits=Math.max(0,Number(course.credits)||0);
+    const canAdd=courseCredits<=available+1e-8;
+    const actionLabel=canAdd
+      ?`Add ${name.replace(/\s+/g,' ')} to pre-advising`
+      :`Cannot add ${name.replace(/\s+/g,' ')} yet — ${n(available)} pre-advising credits available`;
     return `<tr data-id="${esc(course.id)}">
       <td class="suggested-course" style="${colorVars(course.courseColor)}">${esc(name)}</td>
       <td class="suggested-credit">${n(course.credits)}</td>
       <td class="suggested-prereq" style="${colorVars(course.prereqColor)}">${esc(prerequisite)}</td>
-      <td class="suggested-add"><button type="button" class="circle-action add-course suggested-add-button" data-id="${esc(course.id)}" aria-label="Add ${esc(name.replace(/\s+/g,' '))} to pre-advising" title="Add ${esc(name.replace(/\s+/g,' '))} to pre-advising">+</button></td>
+      <td class="suggested-add"><button type="button" class="circle-action add-course suggested-add-button" data-id="${esc(course.id)}" aria-label="${esc(actionLabel)}" title="${esc(actionLabel)}" ${canAdd?'':'disabled'}>+</button></td>
     </tr>`;
   }).join('');
 }
@@ -3055,7 +3062,7 @@ byId('courseRows').addEventListener('click',event=>{
 });
 byId('suggestedCourseRows').addEventListener('click',event=>{
   const button=event.target.closest('button.suggested-add-button');
-  if(button)addPreAdvisingCourse(button.dataset.id);
+  if(button && !button.disabled)addPreAdvisingCourse(button.dataset.id);
 });
 // Capture selection clicks at document level so nested-table clicks still work
 // even if another table/container handler changes or stops bubbling.
