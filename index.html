@@ -1404,6 +1404,48 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
 </style>
 
+
+<style id="course-timeline-styles">
+  .course-timeline-section{padding:0 16px 16px;}
+  .course-timeline-section>.major-section-heading{margin:0 -16px 16px;}
+  .course-timeline-content{padding:0;min-width:0;}
+  .course-timeline-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 11px;}
+  .course-timeline-legend{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:750;}
+  .course-timeline-legend-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(135deg,#168452,#36b879);box-shadow:0 1px 4px rgba(18,110,69,.2);}
+  .course-timeline-range{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid #c8e5d3;border-radius:999px;background:#edf7f0;color:#176440;font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .course-timeline-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--light);overscroll-behavior-x:contain;scrollbar-width:thin;}
+  .course-timeline-grid{min-width:1080px;padding:0 12px 8px;}
+  .course-timeline-axis-row,.course-timeline-day-row{display:grid;grid-template-columns:116px minmax(0,1fr);}
+  .course-timeline-axis-row{height:43px;border-bottom:1px solid var(--line);}
+  .course-timeline-axis-label{display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;}
+  .course-timeline-axis-track{position:relative;min-width:0;}
+  .course-timeline-hour{position:absolute;bottom:8px;transform:translateX(-50%);color:var(--muted);font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .course-timeline-hour.is-first{transform:none;}
+  .course-timeline-hour.is-last{transform:translateX(-100%);}
+  .course-timeline-day-row{min-height:51px;border-bottom:1px solid var(--line);}
+  .course-timeline-day-row:last-child{border-bottom:0;}
+  .course-timeline-day-label{display:flex;align-items:center;padding:8px 12px;color:var(--ink);font-size:12px;font-weight:800;white-space:nowrap;}
+  .course-timeline-track{position:relative;min-width:0;overflow:hidden;background:rgba(255,255,255,.16);}
+  .course-timeline-gridline{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.8;pointer-events:none;}
+  .course-timeline-event{position:absolute;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
+  .course-timeline-event:hover{filter:brightness(1.07);z-index:3;}
+  .course-timeline-empty,.course-timeline-note{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.5;}
+  .course-timeline-empty[hidden],.course-timeline-note[hidden]{display:none;}
+  [data-theme="dark"] .course-timeline-scroll{background:#142230;border-color:#405364;}
+  [data-theme="dark"] .course-timeline-range{background:#1d3c2d;border-color:#356b51;color:#a9f1c5;}
+  [data-theme="dark"] .course-timeline-day-label{color:#e8eff8;}
+  [data-theme="dark"] .course-timeline-gridline{background:#3b4c5d;}
+  [data-theme="dark"] .course-timeline-event{background:linear-gradient(135deg,#168a58,#2fa96d);border-color:rgba(255,255,255,.18);}
+  @media(max-width:800px){
+    .course-timeline-section{padding:0 10px 12px;}
+    .course-timeline-section>.major-section-heading{margin:0 -10px 12px;}
+    .course-timeline-grid{min-width:1030px;padding:0 8px 7px;}
+    .course-timeline-axis-row,.course-timeline-day-row{grid-template-columns:102px minmax(0,1fr);}
+    .course-timeline-day-label{padding:7px 8px;font-size:11px;}
+    .course-timeline-axis-label{padding:0 8px;}
+  }
+</style>
+
 </head>
 <body>
 <main>
@@ -1550,9 +1592,27 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 </section>
 </section>
 
-<section class="bus-schedule-section major-section bus-major-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
+<section class="course-timeline-section major-section" id="courseTimelineSection" aria-labelledby="courseTimelineTitle">
   <div class="major-section-heading">
     <span class="major-section-number">03</span>
+    <div><h2 id="courseTimelineTitle">Course Timeline</h2><p>Weekly timetable for the courses in Advising Course Selection.</p></div>
+  </div>
+  <div class="course-timeline-content">
+    <div class="course-timeline-meta">
+      <span class="course-timeline-legend"><span class="course-timeline-legend-swatch" aria-hidden="true"></span> Selected class</span>
+      <span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
+    </div>
+    <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
+      <div class="course-timeline-grid" id="courseTimelineGrid"></div>
+    </div>
+    <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
+    <p class="course-timeline-note" id="courseTimelineNote" hidden>Some selected sections have an unsupported or unavailable time and are not shown on the timeline.</p>
+  </div>
+</section>
+
+<section class="bus-schedule-section major-section bus-major-section" id="busScheduleSection" aria-labelledby="busScheduleTitle">
+  <div class="major-section-heading">
+    <span class="major-section-number">04</span>
     <div><h2 id="busScheduleTitle">NSU Bus Schedules</h2><p>Choose a route and pickup stoppage that fits your class schedule.</p></div>
   </div>
   <div class="bus-schedule-controls">
@@ -2103,6 +2163,86 @@ function renderAdvisingSelectionTable(){
   }).join('');
 }
 
+
+function formatCourseTimelineClock(minutes,includeMinutes=true){
+  const hour24=Math.floor(minutes/60),minute=minutes%60;
+  const suffix=hour24>=12?'PM':'AM',hour12=hour24%12||12;
+  return includeMinutes
+    ? `${hour12}:${String(minute).padStart(2,'0')} ${suffix}`
+    : `${hour12} ${suffix}`;
+}
+function renderCourseTimeline(){
+  const grid=byId('courseTimelineGrid');
+  const empty=byId('courseTimelineEmpty');
+  const note=byId('courseTimelineNote');
+  const range=byId('courseTimelineRange');
+  if(!grid)return;
+
+  const start=COURSE_TIMELINE_START_MINUTES;
+  const end=COURSE_TIMELINE_END_MINUTES;
+  const duration=end-start;
+  const ticks=[];
+  for(let minute=start;minute<=end;minute+=60)ticks.push(minute);
+  const position=minute=>Math.max(0,Math.min(100,((minute-start)/duration)*100));
+  const gridlines=ticks.map(minute=>`<span class="course-timeline-gridline" style="left:${position(minute)}%" aria-hidden="true"></span>`).join('');
+  const axis=ticks.map((minute,index)=>{
+    const state=index===0?' is-first':index===ticks.length-1?' is-last':'';
+    return `<span class="course-timeline-hour${state}" style="left:${position(minute)}%" aria-hidden="true">${esc(formatCourseTimelineClock(minute,false))}</span>`;
+  }).join('');
+
+  const byDay=new Map(COURSE_TIMELINE_DAYS.map(([code])=>[code,[]]));
+  let unsupported=false;
+  for(const item of advisingSelections){
+    const sessions=[
+      {time:item.time,code:item.courseCode,section:item.section,room:item.room},
+      ...(item.labTime?[{time:item.labTime,code:item.labCourseCode||item.courseCode,section:item.labSection||item.section,room:item.labRoom||item.room}]:[])
+    ];
+    for(const session of sessions){
+      const parsed=parseOfferedSchedule(session.time);
+      if(!parsed){unsupported=true;continue;}
+      for(const dayCode of parsed.days){
+        if(!byDay.has(dayCode))continue;
+        byDay.get(dayCode).push({
+          code:String(session.code||item.courseCode||''),
+          section:String(session.section||''),
+          room:String(session.room||''),
+          time:String(session.time||''),
+          start:parsed.start,
+          end:parsed.end
+        });
+      }
+    }
+  }
+
+  const rows=COURSE_TIMELINE_DAYS.map(([dayCode,dayName])=>{
+    const events=(byDay.get(dayCode)||[]).sort((a,b)=>a.start-b.start||a.end-b.end);
+    const laneEnds=[];
+    for(const event of events){
+      let lane=laneEnds.findIndex(laneEnd=>event.start>=laneEnd);
+      if(lane<0){lane=laneEnds.length;laneEnds.push(event.end);}
+      else laneEnds[lane]=event.end;
+      event.lane=lane;
+    }
+    const rowHeight=Math.max(51,events.length?events.reduce((max,event)=>Math.max(max,event.lane+1),1)*29+14:51);
+    const blocks=events.map(event=>{
+      const left=position(event.start);
+      const width=Math.max(0,position(event.end)-left);
+      const details=[event.code,event.section?`Section ${event.section}`:'',event.time,event.room?`Room ${event.room}`:''].filter(Boolean).join(' · ');
+      const label=event.section?`${event.code} · ${event.section}`:event.code;
+      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${7+event.lane*29}px" title="${esc(details)}" aria-label="${esc(details)}">${esc(label)}</div>`;
+    }).join('');
+    return `<div class="course-timeline-day-row" style="height:${rowHeight}px">
+      <div class="course-timeline-day-label">${dayName}</div>
+      <div class="course-timeline-track">${gridlines}${blocks}</div>
+    </div>`;
+  }).join('');
+
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${axis}</div></div>${rows}`;
+  if(empty)empty.hidden=advisingSelections.length>0;
+  if(note)note.hidden=!unsupported;
+  if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
+}
+
 function selectOfferedSection(code,section){
   code=String(code||'').replace(/\s+/g,'').toUpperCase();
   section=String(section??'').trim();
@@ -2174,6 +2314,14 @@ const NSU_BUS_ROUTES = {
   ],returns:['11:20 AM','2:40 PM']}
 };
 const NSU_BUS_DAYS=[['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday'],['A','Saturday']];
+const COURSE_TIMELINE_DAYS=[['A','Saturday'],['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday'],['F','Friday']];
+const COURSE_TIMELINE_START_MINUTES=6*60;
+// The embedded catalogue mirrors the supplied offered-courses.html file.
+// Derive the last hour from all parseable offered sections (10:10 PM in this catalogue).
+const COURSE_TIMELINE_END_MINUTES=spring2027OfferedRows.reduce((latest,row)=>{
+  const parsed=parseOfferedSchedule(row.Time);
+  return parsed?Math.max(latest,parsed.end):latest;
+},COURSE_TIMELINE_START_MINUTES);
 const NSU_BUS_PREF_KEY='nsu-course-tracker-bus-preference-v1';
 function readBusPreference(){
   try{const value=JSON.parse(localStorage.getItem(NSU_BUS_PREF_KEY)||'null');return {route:String(value?.route||'1'),stop:Number(value?.stop)||0};}
@@ -2354,6 +2502,7 @@ function renderPlanner(animateExpandedId=null){
   updatePlusButtons();
   renderSuggestedCourses();
   renderAdvisingSelectionTable();
+  renderCourseTimeline();
   renderBusSchedule();
 }
 function addPreAdvisingCourse(id){
