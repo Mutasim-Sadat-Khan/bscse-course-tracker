@@ -1334,6 +1334,59 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
 </style>
 
+
+<style id="suggested-courses-ui">
+  /* Suggested Courses: reuse the Course Map table language and green accents. */
+  .suggested-courses-panel{margin:0 16px 15px;min-width:0}
+  .suggested-courses-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+  .suggested-courses-heading h3{margin:0 0 3px;font:700 22px/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.02em;color:#183e2c}
+  .suggested-courses-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+  .suggested-credit-summary{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:7px 12px;border:1px solid #c6e7d2;border-radius:20px;background:#edf7f0;color:#19643f;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+  .suggested-table{min-width:760px}
+  .suggested-table th:nth-child(1){text-align:left;padding-left:15px}
+  .suggested-table td{padding:10px 12px}
+  .suggested-table td.suggested-course{width:43%;font-size:16px;line-height:1.25;white-space:pre-line;overflow-wrap:anywhere}
+  .suggested-table td.suggested-credit{width:8%;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .suggested-table td.suggested-prereq{width:36%;white-space:pre-line;line-height:1.25;overflow-wrap:anywhere}
+  .suggested-table td.suggested-course,.suggested-table td.suggested-credit,.suggested-table td.suggested-prereq{color:var(--course-light,#151515)}
+  .suggested-table td.suggested-add{width:13%;text-align:center;padding:5px}
+  .suggested-table .suggested-empty{padding:17px;text-align:center;color:var(--muted);font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f8fafb}
+  .suggested-table .suggested-add-button{background:#198455}
+  .suggested-table .suggested-add-button:hover{background:#106d44}
+  [data-theme="dark"] .suggested-courses-heading h3{color:#e4f6ea}
+  [data-theme="dark"] .suggested-table td.suggested-course,[data-theme="dark"] .suggested-table td.suggested-credit,[data-theme="dark"] .suggested-table td.suggested-prereq{color:var(--course-dark,#e8eef5)}
+  [data-theme="dark"] .suggested-credit-summary{background:#1f3e30;color:#9ef4c3;border-color:#3d7557}
+  [data-theme="dark"] .suggested-table .suggested-empty{background:#172531;color:#c1cfdb}
+  @media(max-width:800px){
+    .suggested-courses-panel{margin:0 10px 12px}
+    .suggested-courses-heading h3{font-size:20px}
+  }
+  @media screen and (max-width:700px),
+         screen and (max-width:1100px) and (max-height:600px) and (orientation:landscape) and (pointer:coarse){
+    #suggestedCoursesTable{display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:separate!important;border-spacing:0!important}
+    #suggestedCoursesTable col:nth-child(1){width:42%!important}
+    #suggestedCoursesTable col:nth-child(2){width:10%!important}
+    #suggestedCoursesTable col:nth-child(3){width:35%!important}
+    #suggestedCoursesTable col:nth-child(4){width:13%!important}
+    #suggestedCoursesTable thead{display:table-header-group!important}
+    #suggestedCoursesTable tbody{display:table-row-group!important}
+    #suggestedCoursesTable tr{display:table-row!important}
+    #suggestedCoursesTable th,#suggestedCoursesTable td{display:table-cell!important;min-width:0!important;padding:7px 2px!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.18!important;vertical-align:middle!important}
+    #suggestedCoursesTable th{font-size:clamp(8px,2.25vw,11px)!important}
+    #suggestedCoursesTable td{font-size:clamp(9px,2.55vw,12px)!important}
+    #suggestedCoursesTable th:nth-child(1){padding-left:4px!important}
+    #suggestedCoursesTable td.suggested-course{font-size:clamp(10px,2.8vw,14px)!important;padding-left:4px!important}
+    #suggestedCoursesTable td.suggested-credit{text-align:center;font-size:clamp(9px,2.5vw,12px)!important}
+    #suggestedCoursesTable td.suggested-prereq{font-size:clamp(9px,2.45vw,12px)!important}
+    #suggestedCoursesTable td.suggested-add{padding:3px 0!important;text-align:center}
+    #suggestedCoursesTable .circle-action{width:clamp(22px,6.2vw,28px)!important;height:clamp(22px,6.2vw,28px)!important;min-width:0!important;font-size:clamp(18px,4.8vw,22px)!important;box-shadow:0 1px 4px rgba(0,0,0,.11)}
+    #suggestedCoursesTable .suggested-empty{font-size:clamp(9px,2.5vw,12px)!important;padding:10px 4px!important}
+    .suggested-courses-heading{align-items:flex-start}
+    .suggested-courses-heading p{font-size:11px}
+    .suggested-credit-summary{font-size:10px;padding:5px 8px}
+  }
+</style>
+
 </head>
 <body>
 <main>
@@ -1424,6 +1477,22 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <tbody id="courseRows"></tbody>
 <tfoot><tr><td class="curriculum-total" colspan="2">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" title="Completed credits — sum of checked course credits">0</td><td class="footer-credit-label" colspan="4">← COMPLETED CREDITS</td></tr></tfoot>
 </table>
+</div>
+<div class="suggested-courses-panel" id="suggestedCoursesPanel" aria-labelledby="suggestedCoursesTitle">
+  <div class="suggested-courses-heading">
+    <div>
+      <h3 id="suggestedCoursesTitle">Suggested Courses</h3>
+      <p>Eligible courses are listed in Course Map order. Add a suggestion to include it in Pre-Advising and highlight its Course Map row in yellow.</p>
+    </div>
+    <span class="suggested-credit-summary" id="suggestedCreditSummary">0 / 14 credits suggested</span>
+  </div>
+  <div aria-label="Suggested eligible courses" class="table-shell suggested-table-shell" role="region" tabindex="0">
+    <table class="suggested-table" id="suggestedCoursesTable">
+      <colgroup><col style="width:43%"/><col style="width:8%"/><col style="width:36%"/><col style="width:13%"/></colgroup>
+      <thead><tr><th scope="col">COURSE</th><th scope="col">CREDIT</th><th scope="col">PREREQUISITE</th><th scope="col">ADD COURSE</th></tr></thead>
+      <tbody id="suggestedCourseRows"></tbody>
+    </table>
+  </div>
 </div>
   <div class="toolbar-actions advising-export-actions section-export-actions" aria-label="Export course map">
     <button id="exportCourseMapJpegBtn" type="button">🖼️ Export as JPEG</button>
@@ -2150,6 +2219,48 @@ function saveBusPreference(){
   queueAutoSave();
 }
 
+function suggestedCourseCandidates(){
+  // Suggestions are derived from completed courses and the unused portion of
+  // the existing 14-credit pre-advising limit. The curriculum array preserves
+  // the exact top-to-bottom order shown in the Course Map.
+  const available=Math.max(0,Math.round((planCreditLimit()-plannedCreditTotal())*10)/10);
+  const courses=[];
+  let credits=0;
+  for(const course of COURSES){
+    if(checkedIds.has(course.id)||preAdvisedIds.includes(course.id))continue;
+    if(getMissingRequirements(course).length)continue;
+    const courseCredits=Math.max(0,Number(course.credits)||0);
+    if(credits+courseCredits>available+1e-8)continue;
+    courses.push(course);
+    credits=Math.round((credits+courseCredits)*10)/10;
+  }
+  return {courses,credits,available};
+}
+function renderSuggestedCourses(){
+  const body=byId('suggestedCourseRows');
+  if(!body)return;
+  const {courses,credits,available}=suggestedCourseCandidates();
+  const summary=byId('suggestedCreditSummary');
+  if(summary)summary.textContent=`${n(credits)} / ${n(available)} credits suggested`;
+  if(!courses.length){
+    const message=available<=0
+      ?'Your 14-credit pre-advising plan is full. Remove a planned course to make room for more suggestions.'
+      :'No additional courses are currently eligible within the remaining pre-advising credits.';
+    body.innerHTML=`<tr><td class="suggested-empty" colspan="4">${esc(message)}</td></tr>`;
+    return;
+  }
+  body.innerHTML=courses.map(course=>{
+    const name=displayCourseName(course);
+    const prerequisite=String(course.prerequisite||'').trim()||'—';
+    return `<tr data-id="${esc(course.id)}">
+      <td class="suggested-course" style="${colorVars(course.courseColor)}">${esc(name)}</td>
+      <td class="suggested-credit">${n(course.credits)}</td>
+      <td class="suggested-prereq" style="${colorVars(course.prereqColor)}">${esc(prerequisite)}</td>
+      <td class="suggested-add"><button type="button" class="circle-action add-course suggested-add-button" data-id="${esc(course.id)}" aria-label="Add ${esc(name.replace(/\s+/g,' '))} to pre-advising" title="Add ${esc(name.replace(/\s+/g,' '))} to pre-advising">+</button></td>
+    </tr>`;
+  }).join('');
+}
+
 function renderPlanner(animateExpandedId=null){
   const total=plannedCreditTotal();
   const limit=planCreditLimit();
@@ -2171,6 +2282,7 @@ function renderPlanner(animateExpandedId=null){
     return `<tr data-id="${esc(id)}"><td class="plan-serial">${index+1}</td><td class="plan-course" style="${colorVars(c.courseColor)}"><span>${esc(displayCourseName(c))}</span></td><td class="plan-credit">${n(c.credits)}</td><td class="plan-type">${badges}</td><td class="plan-remove"><span class="plan-row-actions"><button class="circle-action remove-course" type="button" data-id="${esc(id)}" aria-label="Remove ${esc(displayCourseName(c).replace(/\s+/g,' '))} from pre-advising" title="Remove from pre-advising">×</button><button class="plan-expand-toggle" type="button" data-expand-id="${esc(id)}" aria-expanded="${expanded}" aria-label="${expanded?'Hide':'Show'} offered sections for ${esc(displayCourseName(c).replace(/\s+/g,' '))}" title="${expanded?'Hide':'Show'} offered sections"><span aria-hidden="true"></span></button></span></td></tr>`+(expanded?renderOfferedSections(c,id===animateExpandedId):'');
   }).join('');
   updatePlusButtons();
+  renderSuggestedCourses();
   renderAdvisingSelectionTable();
   renderBusSchedule();
 }
@@ -2940,6 +3052,10 @@ byId('courseRows').addEventListener('click',event=>{
     if(preAdvisedIds.includes(button.dataset.id)) removePreAdvisingCourse(button.dataset.id);
     else addPreAdvisingCourse(button.dataset.id);
   }
+});
+byId('suggestedCourseRows').addEventListener('click',event=>{
+  const button=event.target.closest('button.suggested-add-button');
+  if(button)addPreAdvisingCourse(button.dataset.id);
 });
 // Capture selection clicks at document level so nested-table clicks still work
 // even if another table/container handler changes or stops bubbling.
