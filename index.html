@@ -1299,7 +1299,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-map-major>.table-shell{margin:16px;}
   .course-map-major>.section-export-actions{margin:0 16px 16px;}
   .course-selection-major>#preadvising{margin:0;padding:0 16px 16px;}
-  .course-selection-major .section-export-actions{padding:0 16px 16px;}
+  .course-selection-major #preadvising>.section-export-actions{margin:14px 0 0;padding:0;}
   .bus-major-section>.section-export-actions{margin-top:14px;}
   .course-selection-major #preadvising>.section-head{margin-top:16px;}
   .course-selection-major .advising-selection-section{margin-bottom:0!important;}
@@ -1327,7 +1327,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     .course-map-major>.table-shell{margin:10px;}
     .course-map-major>.section-export-actions{margin:0 10px 12px;}
     .course-selection-major>#preadvising{padding:0 10px 10px;}
-    .course-selection-major .section-export-actions{padding:0 10px 12px;}
+    .course-selection-major #preadvising>.section-export-actions{margin:12px 0 0;padding:0;}
     .bus-major-section>.section-export-actions{margin-top:12px;}
     .bus-major-section{padding:0 10px 12px;}
     .bus-major-section>.major-section-heading{margin:0 -10px 12px;}
@@ -1338,7 +1338,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <style id="suggested-courses-ui">
   /* Suggested Courses: reuse the Course Map table language and green accents. */
   .suggested-courses-panel{margin:0 16px 15px;min-width:0}
-  .suggested-courses-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+  .suggested-courses-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
   .suggested-courses-heading h3{margin:0 0 3px;font:700 22px/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.02em;color:#183e2c}
   .suggested-courses-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
   .suggested-credit-summary{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:7px 12px;border:1px solid #c6e7d2;border-radius:20px;background:#edf7f0;color:#19643f;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -1496,7 +1496,6 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   <div class="suggested-courses-heading">
     <div>
       <h3 id="suggestedCoursesTitle">Suggested Courses</h3>
-      <p>Eligible courses are listed in Course Map order, up to 14 suggested credits. Planned courses stay visible in yellow with a red ×; other Add buttons disable when your plan has no room.</p>
     </div>
     <span class="suggested-credit-summary" id="suggestedCreditSummary">0 / 14 credits suggested</span>
   </div>
@@ -1540,11 +1539,11 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <section class="advising-selection-section" id="advisingSelectionSection" aria-labelledby="advisingSelectionTitle" hidden>
   <div class="advising-selection-heading"><h3 id="advisingSelectionTitle">Advising Course Selection</h3><span>Selected offered sections</span></div>
   <div class="advising-selection-table-wrap"><table class="advising-selection-table"><thead><tr><th>SL.</th><th>Course</th><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Fees</th><th>Remove</th></tr></thead><tbody id="advisingSelectionRows"></tbody></table></div>
-  <div class="toolbar-actions advising-export-actions section-export-actions" aria-label="Export course plans">
-    <button id="exportAdvisingJpegBtn" type="button">🖼️ Export as JPEG</button>
-    <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
-  </div>
 </section>
+<div class="toolbar-actions advising-export-actions section-export-actions course-selection-export-actions" aria-label="Export course plans">
+  <button id="exportAdvisingJpegBtn" type="button">🖼️ Export as JPEG</button>
+  <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
+</div>
 </section>
 </section>
 
