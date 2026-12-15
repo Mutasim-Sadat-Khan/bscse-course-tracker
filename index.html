@@ -1960,14 +1960,32 @@ function announcePlan(message,kind=''){
   toast(message,kind==='error'?'error':'success');
 }
 function updatePlusButtons(){
-  document.querySelectorAll('#courseRows .add-course').forEach(button=>{
-    const added=preAdvisedIds.includes(button.dataset.id);
+  const plannedIds=new Set(preAdvisedIds);
+  const dark=document.documentElement.dataset.theme==='dark';
+  document.querySelectorAll('#courseRows tr[data-id]').forEach(row=>{
+    const id=row.dataset.id;
+    const added=plannedIds.has(id);
+    // Set the row state directly as well as the action-button state. This keeps
+    // the yellow highlight reliable when a course is added from Suggested Courses.
+    row.classList.toggle('is-planned',added);
+    row.classList.toggle('is-complete',checkedIds.has(id));
+    row.querySelectorAll('td').forEach(cell=>{
+      if(added){
+        cell.style.setProperty('background-color',
+          dark?(cell.classList.contains('done')?'#f0cb73':'#f6d98e')
+              :(cell.classList.contains('done')?'#ffe6a0':'#fff0b4'),
+          'important');
+      }else{
+        cell.style.removeProperty('background-color');
+      }
+    });
+    const button=row.querySelector('button.add-course');
+    if(!button)return;
     // Planned courses remain clickable: the red cross removes them from the plan.
     button.disabled=false;
     button.classList.toggle('is-planned-action',added);
     button.textContent=added?'×':'+';
-    button.closest('tr')?.classList.toggle('is-planned',added);
-    const selectedCourse=courseById.get(button.dataset.id);
+    const selectedCourse=courseById.get(id);
     const name=selectedCourse ? displayCourseName(selectedCourse) : 'course';
     button.title=added?`Remove ${name} from pre-advising`:`Add ${name} to pre-advising`;
     button.setAttribute('aria-label',button.title);
@@ -2326,7 +2344,8 @@ function buildTable() {
   byId('courseRows').innerHTML = COURSES.map(c => {
     const selected = checkedIds.has(c.id);
     const shownName=displayCourseName(c);
-    return `<tr data-semester="${esc(c.semLabel)}" data-sem-credits="${n(c.semesterCredits||0)}" class="course-row${selected?' is-complete':''}${c.startOfSemester?' sem-first':''}" data-id="${c.id}">
+    const planned=preAdvisedIds.includes(c.id);
+    return `<tr data-semester="${esc(c.semLabel)}" data-sem-credits="${n(c.semesterCredits||0)}" class="course-row${selected?' is-complete':''}${planned?' is-planned':''}${c.startOfSemester?' sem-first':''}" data-id="${c.id}">
       <td class="sem">${c.startOfSemester?esc(c.semLabel):''}</td>
       <td class="course-name" style="${colorVars(c.courseColor)}">${isMajorElective(c)?`<span class="elective-course-label">${esc(shownName)}</span>${electivePickerMarkup(c)}`:isOpenElect(c)?`<span class="elective-course-label">${esc(shownName)}</span>${openElectPickerMarkup(c)}`:esc(shownName)}</td>
       <td class="credit" style="${colorVars(c.creditColor)}">${n(c.credits)}</td>
@@ -2555,6 +2574,7 @@ function applyTheme(mode) {
   theme=mode==='dark'?'dark':'light';
   try{localStorage.setItem('nsu-course-tracker-theme',theme);}catch(_){}
   document.documentElement.dataset.theme=theme;
+  updatePlusButtons();
   const themeColor=document.getElementById('siteThemeColor');
   if(themeColor)themeColor.content=theme==='dark'?'#111c27':'#f5f8fc';
   const button=byId('themeToggle');
@@ -3171,359 +3191,428 @@ byId('saveBtn').addEventListener('click',saveNow);
 byId('downloadBtn').addEventListener('click',downloadSavedHtml);
 /* Standalone, dependency-free PDF exporter. Uses PDF vector drawing and selectable
    standard-font text. No print dialog or network/library downloads are required. */
-function exportCourseMapPdf() {
-  const W=595.28, H=841.89, M=37.5, CW=W-2*M, BOTTOM=782;
-  const C={
-    navy:'#223B53', ink:'#26364A', muted:'#718093', burgundy:'#AC3448',
-    pale:'#F1F5F8', line:'#D6DEE5', white:'#FFFFFF', lightGreen:'#E4F3E9',
-    green:'#18724C', lightAmber:'#FFF1D4', amber:'#9E641D', lighter:'#F9FBFC'
-  };
-  const departments={CSE:'Computer Science & Engineering',EEE:'Electrical & Electronic Engineering'};
-  const date=new Date();
-  const generated=date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  const dateSlug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const pdfString=s=>String(s??'').normalize('NFKD')
+function buildCourseMapExportLayout(){
+  const pageW=595.28,pageH=841.89,margin=25.5,contentW=pageW-2*margin;
+  const footerY=820,footerReserve=18,courseStart=140,totalRowH=14,sectionGap=4;
+  const courseWidths=[30,220,27,34,42,contentW-353];
+  const suggestedWidths=[226,38,218,contentW-482];
+  const clean=value=>String(value??'').normalize('NFKD')
     .replace(/[\u0300-\u036f]/g,'').replace(/[\u2010-\u2015\u2212]/g,'-')
     .replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"')
     .replace(/\u2026/g,'...').replace(/\u2022/g,'-').replace(/[\r\n\t]+/g,' ')
     .replace(/\s+/g,' ').replace(/[^\x20-\x7E]/g,'?').trim();
-  const escapePdf=s=>pdfString(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
-  const canvas=document.createElement('canvas');
-  const measureContext=canvas.getContext('2d');
-  function tw(value,size,bold=false){
-    measureContext.font=(bold?'700 ':'400 ')+size+'px Arial, sans-serif';
-    return measureContext.measureText(pdfString(value)).width*1.035;
+  const measure=document.createElement('canvas').getContext('2d');
+  function textWidth(value,size,bold=false){
+    measure.font=`${bold?'700':'400'} ${size}px Arial, sans-serif`;
+    return measure.measureText(clean(value)).width*1.025;
   }
-  function splitLines(value,available,size,bold=false){
-    const words=pdfString(value).split(' ');
+  function wrap(value,maxWidth,size,bold=false){
+    const words=clean(value).split(' ');
     const lines=[];let line='';
-    for(const originalWord of words){
-      if(!originalWord)continue;
-      let word=originalWord;
-      while(tw(word,size,bold)>available && word.length>1){
+    for(let word of words){
+      if(!word)continue;
+      while(textWidth(word,size,bold)>maxWidth&&word.length>1){
         let head='';
-        for(const c of word){if(head && tw(head+c,size,bold)>available)break;head+=c;}
+        for(const ch of word){if(head&&textWidth(head+ch,size,bold)>maxWidth)break;head+=ch;}
         if(line){lines.push(line);line='';}
-        lines.push(head);word=word.substring(head.length);
+        lines.push(head);word=word.slice(head.length);
       }
       if(!word)continue;
-      if(!line){line=word;continue;}
-      const candidate=line+' '+word;
-      if(tw(candidate,size,bold)<=available)line=candidate;
-      else {lines.push(line);line=word;}
+      const next=line?line+' '+word:word;
+      if(line&&textWidth(next,size,bold)>maxWidth){lines.push(line);line=word;}
+      else line=next;
     }
     if(line)lines.push(line);
     return lines.length?lines:[''];
   }
-  const pages=[];let commands=null;let Y=0;
-  const col=v=>{
-    const h=(C[v]||v).replace('#','');
-    return [0,2,4].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(4)).join(' ');
+  const suggestionState=suggestedCourseCandidates();
+  const suggestionCourses=suggestionState.courses;
+  const courseSizes=[6.4,6.2,6,5.8,5.6,5.4,5.2,5,4.8,4.6];
+  const suggestionSizes=[5.8,5.6,5.4,5.2,5,4.8,4.6];
+  let selected=null;
+  // Fit both tables into the same A4 page. Keep the Course Map readable first,
+  // then reduce the compact Suggested Courses typography only as much as needed.
+  for(const courseSize of courseSizes){
+    const courseReqSize=Math.max(4.35,courseSize-.45);
+    const courseLead=courseSize+1.05,courseReqLead=courseReqSize+.95;
+    const courseRows=COURSES.map(course=>{
+      const nameLines=wrap(displayCourseName(course),courseWidths[1]-10,courseSize);
+      const reqLines=wrap(course.prerequisite,courseWidths[5]-8,courseReqSize);
+      const height=Math.max(7.2,1.7+Math.max(nameLines.length*courseLead,reqLines.length*courseReqLead));
+      return {course,nameLines,reqLines,height};
+    });
+    const courseHeight=courseRows.reduce((sum,row)=>sum+row.height,0);
+    for(const suggestionSize of suggestionSizes){
+      const suggestionReqSize=Math.max(4.2,suggestionSize-.45);
+      const suggestionLead=suggestionSize+1.0,suggestionReqLead=suggestionReqSize+.9;
+      const suggestedRows=suggestionCourses.length?suggestionCourses.map(course=>{
+        const nameLines=wrap(displayCourseName(course),suggestedWidths[0]-10,suggestionSize);
+        const reqLines=wrap(String(course.prerequisite||'—'),suggestedWidths[2]-10,suggestionReqSize);
+        const height=Math.max(8,1.6+Math.max(nameLines.length*suggestionLead,reqLines.length*suggestionReqLead));
+        return {course,nameLines,reqLines,height};
+      }):[{empty:true,height:11}];
+      const suggestedRowsHeight=suggestedRows.reduce((sum,row)=>sum+row.height,0);
+      const suggestedBlockHeight=15+16+suggestedRowsHeight;
+      const availableCourseHeight=footerY-footerReserve-courseStart-totalRowH-sectionGap-suggestedBlockHeight;
+      if(courseHeight<=availableCourseHeight+1e-6){
+        const extraRowSpace=Math.min(.35,Math.max(0,(availableCourseHeight-courseHeight)/Math.max(1,courseRows.length)));
+        selected={
+          pageW,pageH,margin,contentW,footerY,courseStart,totalRowH,sectionGap,
+          courseWidths,suggestedWidths,courseSize,courseReqSize,courseLead,courseReqLead,
+          courseRows:courseRows.map(row=>({...row,height:row.height+extraRowSpace})),
+          suggestedRows,suggestionSize,suggestionReqSize,suggestionLead,suggestionReqLead,
+          suggestionState,suggestedRowsHeight,suggestedBlockHeight,
+          courseHeight:courseHeight+extraRowSpace*courseRows.length
+        };
+        break;
+      }
+    }
+    if(selected)break;
+  }
+  if(!selected)throw new Error('The Course Map and Suggested Courses cannot fit on one A4 page. Please reduce the number of displayed recommendations.');
+  selected.clean=clean;
+  selected.wrap=wrap;
+  return selected;
+}
+
+function exportCourseMapPdf(){
+  const L=buildCourseMapExportLayout();
+  const W=L.pageW,H=L.pageH,M=L.margin,CW=L.contentW;
+  const C={
+    navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',
+    pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lightGreen:'#E4F3E9',
+    green:'#18724C',lightAmber:'#FFF1D4',lighter:'#F9FBFC',amber:'#9E641D'
   };
-  const num=x=>Number(x).toFixed(2).replace(/\.00$/,'');
-  function cmd(s){commands.push(s);}
-  function rect(x,y,w,h,color){cmd(`${col(color)} rg ${num(x)} ${num(H-y-h)} ${num(w)} ${num(h)} re f`);}
-  function stroke(x1,y1,x2,y2,color,width=0.7){cmd(`${col(color)} RG ${num(width)} w ${num(x1)} ${num(H-y1)} m ${num(x2)} ${num(H-y2)} l S`);}
-  function circle(x,y,r,fillColor=null,strokeColor=null,width=0.7){
-    const k=0.5522847498*r;
-    const fill=fillColor?col(fillColor):null;
-    const strokeCol=strokeColor?col(strokeColor):null;
-    const parts=[];
-    if(fill)parts.push(`${fill} rg`);
-    if(strokeCol)parts.push(`${strokeCol} RG ${num(width)} w`);
+  const date=new Date();
+  const generated=date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const dateSlug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const pdfString=L.clean;
+  const escapePdf=value=>pdfString(value).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const measure=document.createElement('canvas').getContext('2d');
+  function tw(value,size,bold=false){
+    measure.font=`${bold?'700':'400'} ${size}px Arial, sans-serif`;
+    return measure.measureText(pdfString(value)).width*1.025;
+  }
+  const col=value=>{
+    const hex=(C[value]||value).replace('#','');
+    return [0,2,4].map(i=>(parseInt(hex.slice(i,i+2),16)/255).toFixed(4)).join(' ');
+  };
+  const num=value=>Number(value).toFixed(2).replace(/\.00$/,'');
+  const commands=[];
+  const cmd=value=>commands.push(value);
+  const rect=(x,y,w,h,color)=>cmd(`${col(color)} rg ${num(x)} ${num(H-y-h)} ${num(w)} ${num(h)} re f`);
+  const stroke=(x1,y1,x2,y2,color=C.line,width=.55)=>cmd(`${col(color)} RG ${num(width)} w ${num(x1)} ${num(H-y1)} m ${num(x2)} ${num(H-y2)} l S`);
+  function label(value,x,baseline,size=7,color='ink',bold=false,align='left'){
+    const text=pdfString(value);if(!text)return;
+    if(align==='center')x-=tw(text,size,bold)/2;
+    if(align==='right')x-=tw(text,size,bold);
+    cmd(`${col(color)} rg BT /F${bold?2:1} ${num(size)} Tf 1 0 0 1 ${num(x)} ${num(H-baseline)} Tm (${escapePdf(text)}) Tj ET`);
+  }
+  function circle(x,y,r,fill,outline=null,width=.5){
+    const k=.5522847498*r,parts=[`${col(fill)} rg`];
+    if(outline)parts.push(`${col(outline)} RG ${num(width)} w`);
     parts.push(
       `${num(x+r)} ${num(H-y)} m`,
       `${num(x+r)} ${num(H-(y-k))} ${num(x+k)} ${num(H-(y-r))} ${num(x)} ${num(H-(y-r))} c`,
       `${num(x-k)} ${num(H-(y-r))} ${num(x-r)} ${num(H-(y-k))} ${num(x-r)} ${num(H-y)} c`,
       `${num(x-r)} ${num(H-(y+k))} ${num(x-k)} ${num(H-(y+r))} ${num(x)} ${num(H-(y+r))} c`,
-      `${num(x+k)} ${num(H-(y+r))} ${num(x+r)} ${num(H-(y+k))} ${num(x+r)} ${num(H-y)} c`
+      `${num(x+k)} ${num(H-(y+r))} ${num(x+r)} ${num(H-(y+k))} ${num(x+r)} ${num(H-y)} c`,
+      outline?'B':'f'
     );
-    parts.push(fill&&strokeCol?'B':fill?'f':'S');
     cmd(parts.join(' '));
   }
-  function label(value,x,baseline,size=9,color='ink',bold=false,align='left'){
-    const s=pdfString(value); if(!s)return;
-    if(align==='center')x-=tw(s,size,bold)/2;
-    if(align==='right')x-=tw(s,size,bold);
-    cmd(`${col(color)} rg BT /F${bold?2:1} ${num(size)} Tf 1 0 0 1 ${num(x)} ${num(H-baseline)} Tm (${escapePdf(s)}) Tj ET`);
+  function drawCell(lines,x,w,top,height,size,color='ink',bold=false,left=false,leading=size+1){
+    const total=(lines.length-1)*leading+size;
+    const baseline=top+(height-total)/2+size*.82;
+    lines.forEach((line,i)=>label(line,left?x+5:x+w/2,baseline+i*leading,size,color,bold,left?'left':'center'));
   }
-  function newPage(){
-    commands=[];pages.push(commands);
-    label('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,34,8,C.muted,true);
-    label(`${activeDepartment}  /  COURSE MAP`,W-M,34,8,C.burgundy,true,'right');
-    rect(M,47,CW,3.3,C.burgundy);
-    label('Course Map Report',M,72,20,C.navy,true);
-    label(`${activeDepartment} - ${departments[activeDepartment]}`,M,88,9.2,C.muted);
-    label(`Generated ${generated}`,W-M,98,7.5,C.muted,false,'right');
-    const done=totals();const progress=done.credits/130*100;
-    const metrics=[
-      ['COMPLETED CREDITS',n(done.credits)],['REMAINING CREDITS',n(Math.max(0,130-done.credits))],
-      ['COURSES FINISHED',`${done.finished} / ${COURSES.length}`],['DEGREE COMPLETED',`${(Math.round(progress*10)/10).toFixed(1)}%`]
-    ];
-    const gap=7,boxW=(CW-gap*3)/4;
-    metrics.forEach(([heading,v],i)=>{
-      const x=M+i*(boxW+gap);
-      rect(x,106,boxW,34,i===0?C.navy:C.pale);
-      label(heading,x+8,118.5,6.3,i===0?C.white:C.muted,true);
-      label(v,x+8,134,13.8,i===0?C.white:C.navy,true);
-    });
-    rect(M,146,CW,3.5,C.line);
-    rect(M,146,CW*Math.max(0,Math.min(1,done.credits/130)),3.5,C.green);
-    label(`${n(done.credits)} of 130 credits completed`,M,160,7.2,C.muted);
-    rect(W-M-154,154,6,6,C.lightGreen);label('Completed',W-M-144,160,6.8,C.muted);
-    rect(W-M-77,154,6,6,C.lightAmber);label('Pre-advised',W-M-67,160,6.8,C.muted);
-    Y=183;
-  }
-  function sectionTitle(text){
-    if(Y+42>BOTTOM){newPage();}
-    rect(M,Y-15,3,18,C.burgundy);
-    label(text,M+12,Y,12.6,C.navy,true);
-    Y+=15;
-  }
-  function tableHeader(labels,widths,height=28,font=7.6){
-    rect(M,Y,CW,height,C.navy);
+  function drawHeader(labels,widths,y,height,leftIndexes=[]){
+    rect(M,y,CW,height,C.navy);
     let x=M;
-    labels.forEach((name,i)=>{
-      const center=i!==1;
-      const lines=splitLines(name,widths[i]-8,font,true);
-      const lineHeight=font+1.5;
-      const startBaseline=Y+(height-(lines.length-1)*lineHeight)/2+font*.34;
-      lines.forEach((line,j)=>label(line,center?x+widths[i]/2:x+8,startBaseline+j*lineHeight,font,C.white,true,center?'center':'left'));
+    labels.forEach((value,i)=>{
+      const left=leftIndexes.includes(i);
+      label(value,left?x+5:x+widths[i]/2,y+height/2+2.1,5.55,C.white,true,left?'left':'center');
       x+=widths[i];
     });
-    Y+=height;
-  }
-  function drawCellText(lines,x,w,top,rowH,size,color='ink',bold=false,left=false,leading=10.3){
-    const totalH=(lines.length-1)*leading+size;
-    const first=top+(rowH-totalH)/2+size;
-    lines.forEach((t,i)=>label(t,left?x+6:x+w/2,first+i*leading,size,color,bold,left?'left':'center'));
+    let vx=M;widths.slice(0,-1).forEach(width=>{vx+=width;stroke(vx,y,vx,y+height,C.line,.35);});
   }
   function drawCheckbox(x,y,checked){
-    // Small vector circles retain a clear gap even in tightly fitted rows.
-    const r=3.1;
-    circle(x,y,r,checked?C.green:C.white,checked?C.green:C.muted,.65);
+    circle(x,y,2.7,checked?C.green:C.white,checked?C.green:C.muted,.45);
     if(checked){
-      stroke(x-1.9,y,x-0.5,y+1.5,C.white,.92);
-      stroke(x-0.5,y+1.5,x+2.1,y-1.55,C.white,.92);
+      stroke(x-1.5,y,x-.4,y+1.1,C.white,.75);
+      stroke(x-.4,y+1.1,x+1.65,y-1.25,C.white,.75);
     }
   }
-  const courseWidths=[35,251,30,44,45,115.28];
-  const courseHeads=['SEM.','COURSE','CR.','DONE','CR/SEM.','PREREQUISITES'];
-  function courseHeader(){tableHeader(courseHeads,courseWidths,23,6.8);}
-  // Fit ALL course rows on page 1. Calculate the line wrapping first, then
-  // choose the largest legible font that fits between the header and footer.
-  // This also accounts for long Elect 1/2/3 and Open Elect course titles.
-  function measureCourseLayout(size){
-    const lead=size+1.45,prSize=Math.max(5.8,size-.55),prLead=prSize+1.15;
-    const rows=COURSES.map(c=>{
-      const nameLines=splitLines(displayCourseName(c),courseWidths[1]-12,size);
-      const reqLines=splitLines(c.prerequisite,courseWidths[5]-10,prSize);
-      const h=Math.max(10.25,2.4+Math.max(nameLines.length*lead,reqLines.length*prLead));
-      return {nameLines,reqLines,h};
-    });
-    return {size,lead,prSize,prLead,rows,total:rows.reduce((sum,r)=>sum+r.h,0)};
-  }
-  // Progress section starts at 183 (with breathing room under the caption),
-  // section title consumes 15, header consumes 23,
-  // and the last 22pt are reserved for the total credits row.
-  const availableCourseHeight=BOTTOM-(183+15+23+22)-3;
-  let compact=null;
-  for(const size of [8.6,8.4,8.2,8,7.8,7.6,7.4,7.2,7,6.8,6.6,6.4,6.2,6]){
-    const candidate=measureCourseLayout(size);
-    compact=candidate;
-    if(candidate.total<=availableCourseHeight)break;
-  }
-  // Distribute unused vertical space between rows rather than leaving a big
-  // unused area at the bottom; never clip the table to force a page count.
-  const extraRowSpace=Math.max(0,Math.min(2,(availableCourseHeight-compact.total)/COURSES.length));
-  function drawCourse(c,index){
-    const layout=compact.rows[index];
-    const rowH=layout.h+extraRowSpace,top=Y;
-    const done=checkedIds.has(c.id),planned=preAdvisedIds.includes(c.id);
-    rect(M,top,CW,rowH,planned?C.lightAmber:done?C.lightGreen:index%2?C.lighter:C.white);
-    if(c.startOfSemester)stroke(M,top,M+CW,top,C.navy,1.0);
-    const name=displayCourseName(c);
-    let x=M;
-    const vals=[c.startOfSemester?c.semLabel:'',name,n(c.credits),null,c.startOfSemester?n(c.semesterCredits):'',c.prerequisite];
-    vals.forEach((v,i)=>{
-      if(i===3){drawCheckbox(x+courseWidths[i]/2,top+rowH/2,done);}
-      else if(v){
-        const textSize=i===1?compact.size:i===5?compact.prSize:7.2;
-        const leading=i===1?compact.lead:i===5?compact.prLead:8.5;
-        const lines=i===1?layout.nameLines:i===5?layout.reqLines:splitLines(v,courseWidths[i]-6,textSize,i===0);
-        let color=C.ink;
-        if(i===1){
-          const map={'#009C42':'#16663D','#7135A2':'#774AAB','#F02020':'#A92F3C','#DB7000':'#A75B25','#8F2929':'#803943'};
-          color=map[(c.courseColor||'').toUpperCase()]||C.ink;
-          if(planned)color=C.ink;
-        }
-        if(i===5)color=C.muted;
-        drawCellText(lines,x,courseWidths[i],top,rowH,textSize,color,i===0||i===4,i===1||i===5,leading);
-      }
-      x+=courseWidths[i];
-    });
-    let cx=M;
-    courseWidths.slice(0,-1).forEach(w=>{cx+=w;stroke(cx,top,cx,top+rowH,C.line,.35);});
-    stroke(M,top+rowH,M+CW,top+rowH,C.line,.38);
-    Y+=rowH;
-  }
-  function courseTotalRow(){
-    const h=22;
-    rect(M,Y,CW,h,C.pale);
-    stroke(M,Y,M+CW,Y,C.navy,1.0);
-    label('TOTAL COMPLETED CREDITS',M+8,Y+15,8.6,C.navy,true);
-    label(`${n(totals().credits)} / 130`,M+CW-8,Y+16,12,C.green,true,'right');
-    Y+=h;
-  }
-  // This report is dedicated to section 01 only: the Course Map and its progress summary.
-  newPage();
-  sectionTitle('01   SEMESTER-WISE COURSE MAP');
-  courseHeader();
-  COURSES.forEach(drawCourse);
-  courseTotalRow();
-  // Draw page footers after the page count is known.
-  pages.forEach((p,i)=>{
-    commands=p;
-    stroke(M,801,W-M,801,C.line,.8);
-    label('NSU  /  ECE Curriculum  /  '+activeDepartment,M,816,7.6,C.muted);
-    label(`Page ${i+1} of ${pages.length}`,W-M,816,7.6,C.muted,false,'right');
+  const done=totals(),progress=done.credits/130*100;
+  const metrics=[
+    ['COMPLETED CREDITS',n(done.credits)],['REMAINING CREDITS',n(Math.max(0,130-done.credits))],
+    ['COURSES FINISHED',`${done.finished} / ${COURSES.length}`],['DEGREE COMPLETED',`${(Math.round(progress*10)/10).toFixed(1)}%`]
+  ];
+  label('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,16,6.1,C.muted,true);
+  label(`${activeDepartment}  /  COURSE MAP`,W-M,16,6.1,C.burgundy,true,'right');
+  rect(M,22,CW,2.4,C.burgundy);
+  label('Course Map & Suggested Courses',M,40,16.2,C.navy,true);
+  label(`${activeDepartment} - ${activeDepartment==='CSE'?'Computer Science & Engineering':'Electrical & Electronic Engineering'}`,M,52,7.1,C.muted);
+  label(`Generated ${generated}`,W-M,52,6.1,C.muted,false,'right');
+  const metricGap=5,metricW=(CW-metricGap*3)/4,metricY=59,metricH=27;
+  metrics.forEach(([heading,value],i)=>{
+    const x=M+i*(metricW+metricGap);
+    rect(x,metricY,metricW,metricH,i===0?C.navy:C.pale);
+    label(heading,x+6,metricY+8.5,4.8,i===0?C.white:C.muted,true);
+    label(value,x+6,metricY+21,10.2,i===0?C.white:C.navy,true);
   });
-  // A minimal, standards-compliant PDF 1.4 writer, using Helvetica fonts.
+  rect(M,91,CW,3,C.line);
+  rect(M,91,CW*Math.max(0,Math.min(1,done.credits/130)),3,C.green);
+  label(`${n(done.credits)} of 130 credits completed`,M,102,5.8,C.muted);
+  rect(W-M-92,97,5,5,C.lightGreen);label('Completed',W-M-84,102,5.4,C.muted);
+  rect(W-M-43,97,5,5,C.lightAmber);label('Pre-advised',W-M-35,102,5.4,C.muted);
+
+  label('SEMESTER-WISE COURSE MAP',M+2,119,8.2,C.navy,true);
+  const courseHeads=['SEM.','COURSE','CR.','DONE','CR/SEM.','PREREQUISITES'];
+  drawHeader(courseHeads,L.courseWidths,124,16,[1,5]);
+  let y=L.courseStart;
+  const courseColorMap={'#009C42':'#16663D','#7135A2':'#774AAB','#F02020':'#A92F3C','#DB7000':'#A75B25','#8F2929':'#803943'};
+  L.courseRows.forEach((row,index)=>{
+    const course=row.course,planned=preAdvisedIds.includes(course.id),completed=checkedIds.has(course.id),top=y,height=row.height;
+    rect(M,top,CW,height,planned?C.lightAmber:completed?C.lightGreen:(index%2?C.lighter:C.white));
+    if(course.startOfSemester)stroke(M,top,M+CW,top,C.navy,.8);
+    let x=M;
+    const semester=course.startOfSemester?String(course.semLabel||''):'';
+    if(semester)label(semester,x+L.courseWidths[0]/2,top+height/2+1.8,5.4,C.ink,true,'center');
+    x+=L.courseWidths[0];
+    const nameColor=planned?C.ink:(courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink);
+    drawCell(row.nameLines,x,L.courseWidths[1],top,height,L.courseSize,nameColor,false,true,L.courseLead);
+    x+=L.courseWidths[1];
+    label(n(course.credits),x+L.courseWidths[2]/2,top+height/2+1.8,5.5,C.ink,false,'center');
+    x+=L.courseWidths[2];
+    drawCheckbox(x+L.courseWidths[3]/2,top+height/2,completed);
+    x+=L.courseWidths[3];
+    if(course.startOfSemester)label(n(course.semesterCredits||0),x+L.courseWidths[4]/2,top+height/2+1.8,5.2,C.ink,true,'center');
+    x+=L.courseWidths[4];
+    if(String(course.prerequisite||'').trim())drawCell(row.reqLines,x,L.courseWidths[5],top,height,L.courseReqSize,C.muted,false,true,L.courseReqLead);
+    let vx=M;L.courseWidths.slice(0,-1).forEach(width=>{vx+=width;stroke(vx,top,vx,top+height,C.line,.32);});
+    stroke(M,top+height,M+CW,top+height,C.line,.34);
+    y+=height;
+  });
+  rect(M,y,CW,L.totalRowH,C.pale);
+  stroke(M,y,M+CW,y,C.navy,.9);
+  label('TOTAL CURRICULUM CREDITS: 130',M+7,y+9.8,6.2,C.navy,true);
+  label(`COMPLETED: ${n(done.credits)} / 130`,W-M-7,y+10.1,7,C.green,true,'right');
+  y+=L.totalRowH+L.sectionGap;
+
+  label('Suggested Courses',M+2,y+10.5,9,C.navy,true);
+  label(`${n(L.suggestionState.credits)} / ${n(L.suggestionState.limit)} CREDITS SUGGESTED`,W-M,y+10.2,5.5,C.green,true,'right');
+  y+=15;
+  drawHeader(['COURSE','CREDIT','PREREQUISITE','ADD COURSE'],L.suggestedWidths,y,16,[0,2]);
+  y+=16;
+  if(L.suggestedRows[0]?.empty){
+    const row=L.suggestedRows[0];
+    rect(M,y,CW,row.height,C.white);
+    label('No additional courses currently eligible.',M+CW/2,y+row.height/2+1.8,5.6,C.muted,false,'center');
+    stroke(M,y+row.height,M+CW,y+row.height,C.line,.35);
+    y+=row.height;
+  }else{
+    L.suggestedRows.forEach((row,index)=>{
+      const course=row.course,top=y,height=row.height;
+      rect(M,top,CW,height,index%2?C.lighter:C.white);
+      let x=M;
+      const color=courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink;
+      drawCell(row.nameLines,x,L.suggestedWidths[0],top,height,L.suggestionSize,color,false,true,L.suggestionLead);
+      x+=L.suggestedWidths[0];
+      label(n(course.credits),x+L.suggestedWidths[1]/2,top+height/2+1.8,5.5,C.ink,false,'center');
+      x+=L.suggestedWidths[1];
+      drawCell(row.reqLines,x,L.suggestedWidths[2],top,height,L.suggestionReqSize,C.muted,false,true,L.suggestionReqLead);
+      x+=L.suggestedWidths[2];
+      const cx=x+L.suggestedWidths[3]/2,cy=top+height/2;
+      const canAdd=Number(course.credits)<=L.suggestionState.available+1e-8;
+      circle(cx,cy,3.1,canAdd?C.green:'#87958D');
+      label('+',cx,cy+1.8,5.4,C.white,true,'center');
+      let vx=M;L.suggestedWidths.slice(0,-1).forEach(width=>{vx+=width;stroke(vx,top,vx,top+height,C.line,.32);});
+      stroke(M,top+height,M+CW,top+height,C.line,.34);
+      y+=height;
+    });
+  }
+  stroke(M,L.footerY,W-M,L.footerY,C.line,.7);
+  label(`NSU  /  ECE Curriculum  /  ${activeDepartment}`,M,L.footerY+12,5.8,C.muted);
+  label('Page 1 of 1  /  A4',W-M,L.footerY+12,5.8,C.muted,false,'right');
+
   const objects=[];
-  function addObject(value){objects.push(value);return objects.length;}
+  const addObject=value=>(objects.push(value),objects.length);
   const fontRegular=addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const fontBold=addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const pageTree=addObject('');
-  const pageIds=[];
-  pages.forEach(page=>{
-    const content=page.join('\n')+'\n';
-    const stream=addObject(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
-    const ref=addObject(`<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${num(W)} ${num(H)}] /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R >> >> /Contents ${stream} 0 R >>`);
-    pageIds.push(ref);
-  });
-  objects[pageTree-1]=`<< /Type /Pages /Kids [${pageIds.map(id=>id+' 0 R').join(' ')}] /Count ${pageIds.length} >>`;
-  const info=addObject(`<< /Title (${escapePdf('ECE Course Map - '+activeDepartment)}) /Creator (ECE Online Course Tracker) >>`);
+  const content=commands.join('\n')+'\n';
+  const stream=addObject(`<< /Length ${content.length} >>\nstream\n${content}endstream`);
+  const pageId=addObject(`<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 ${num(W)} ${num(H)}] /Resources << /Font << /F1 ${fontRegular} 0 R /F2 ${fontBold} 0 R >> >> /Contents ${stream} 0 R >>`);
+  objects[pageTree-1]=`<< /Type /Pages /Kids [${pageId} 0 R] /Count 1 >>`;
+  const info=addObject(`<< /Title (${escapePdf('ECE Course Map and Suggested Courses - '+activeDepartment)}) /Creator (ECE Online Course Tracker) >>`);
   const root=addObject(`<< /Type /Catalog /Pages ${pageTree} 0 R >>`);
   let documentText='%PDF-1.4\n';
   const offsets=[0];
-  objects.forEach((body,i)=>{
-    offsets.push(documentText.length);
-    documentText+=`${i+1} 0 obj\n${body}\nendobj\n`;
-  });
+  objects.forEach((body,index)=>{offsets.push(documentText.length);documentText+=`${index+1} 0 obj\n${body}\nendobj\n`;});
   const startXref=documentText.length;
   documentText+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
   for(let i=1;i<offsets.length;i++)documentText+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
   documentText+=`trailer\n<< /Size ${objects.length+1} /Root ${root} 0 R /Info ${info} 0 R >>\nstartxref\n${startXref}\n%%EOF\n`;
   const blob=new Blob([documentText],{type:'application/pdf'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=`ECE_Course_Map_${activeDepartment}_${dateSlug}.pdf`;
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`ECE_Course_Map_and_Suggestions_${activeDepartment}_${dateSlug}.pdf`;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
-  toast('A4 Course Map PDF downloaded','success');
+  toast('A4 Course Map + Suggested Courses PDF downloaded','success');
 }
 
-function exportCourseMapJpeg() {
-  // A4 portrait canvas (210:297 ratio). This export contains section 01 only.
-  const W=1600,H=2263,M=64,CW=W-2*M;
-  const C={white:'#FFFFFF',navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',pale:'#F1F5F8',line:'#D6DEE5',lightGreen:'#E4F3E9',green:'#18724C',lightAmber:'#FFF1D4',amber:'#9E641D',lighter:'#F9FBFC'};
+function exportCourseMapJpeg(){
+  const L=buildCourseMapExportLayout();
+  const W=1600,H=2263,S=W/L.pageW,M=L.margin,CW=L.contentW;
+  const C={
+    navy:'#223B53',ink:'#26364A',muted:'#718093',burgundy:'#AC3448',
+    pale:'#F1F5F8',line:'#D6DEE5',white:'#FFFFFF',lightGreen:'#E4F3E9',
+    green:'#18724C',lightAmber:'#FFF1D4',lighter:'#F9FBFC'
+  };
   const date=new Date();
+  const dateSlug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const generated=date.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  const slug=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
-  const ctx=canvas.getContext('2d');
-  const measure=document.createElement('canvas').getContext('2d');
-  const clean=v=>String(v??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim();
-  const setMeasure=(size,bold=false)=>{measure.font=`${bold?'700':'400'} ${size}px Arial, sans-serif`;};
-  const widthOf=(v,size,bold=false)=>{setMeasure(size,bold);return measure.measureText(clean(v)).width;};
-  function wrap(v,max,size,bold=false){
-    const words=clean(v).split(' '),out=[];let line='';
-    for(let word of words){
-      if(!word)continue;
-      while(widthOf(word,size,bold)>max&&word.length>1){
-        let head='';for(const ch of word){if(head&&widthOf(head+ch,size,bold)>max)break;head+=ch;}
-        if(line){out.push(line);line='';}out.push(head);word=word.slice(head.length);
-      }
-      if(!word)continue;
-      const next=line?line+' '+word:word;
-      if(line&&widthOf(next,size,bold)>max){out.push(line);line=word;}else line=next;
-    }
-    if(line)out.push(line);return out.length?out:[''];
-  }
-  const widths=[76,500,74,105,112,CW-76-500-74-105-112];
-  const tableTop=405,headerH=43,totalH=50,footerReserve=94;
-  const available=H-tableTop-headerH-totalH-footerReserve;
-  let layout=null;
-  for(const titleSize of [17,16,15,14,13,12]){
-    const reqSize=Math.max(10,titleSize-2.5),titleLead=titleSize*1.18,reqLead=reqSize*1.18;
-    const rows=COURSES.map(course=>{
-      const titleLines=wrap(displayCourseName(course),widths[1]-22,titleSize,false);
-      const reqLines=wrap(course.prerequisite,widths[5]-18,reqSize,false);
-      const h=Math.max(25,Math.max(titleLines.length*titleLead,reqLines.length*reqLead)+9);
-      return {titleLines,reqLines,h};
+  const ctx=canvas.getContext('2d');ctx.scale(S,S);ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineCap='round';
+  const clean=L.clean;
+  const text=(value,x,y,size,color=C.ink,bold=false,align='left')=>{
+    ctx.font=`${bold?'700':'400'} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(clean(value),x,y);
+  };
+  const rect=(x,y,w,h,fill,stroke=null,sw=.5)=>{
+    ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.strokeRect(x,y,w,h);}
+  };
+  const line=(x1,y1,x2,y2,color=C.line,width=.5)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  };
+  const rounded=(x,y,w,h,r,fill,stroke=null,sw=.5)=>{
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+    if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke();}
+  };
+  const circle=(x,y,r,fill,stroke=null,sw=.5)=>{
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke();}
+  };
+  const drawCell=(lines,x,w,top,height,size,color=C.ink,bold=false,left=false,leading=size+1)=>{
+    const total=(lines.length-1)*leading+size,baseline=top+(height-total)/2+size*.82;
+    lines.forEach((value,index)=>text(value,left?x+5:x+w/2,baseline+index*leading,size,color,bold,left?'left':'center'));
+  };
+  const drawHeader=(labels,widths,y,height,leftIndexes=[])=>{
+    rect(M,y,CW,height,C.navy);
+    let x=M;
+    labels.forEach((value,index)=>{
+      const left=leftIndexes.includes(index);
+      text(value,left?x+5:x+widths[index]/2,y+height/2+2.1,5.55,C.white,true,left?'left':'center');
+      x+=widths[index];
     });
-    const total=rows.reduce((sum,row)=>sum+row.h,0);
-    layout={titleSize,reqSize,titleLead,reqLead,rows,total};
-    if(total<=available)break;
-  }
-  if(layout.total>available)throw new Error('The Course Map cannot fit on one A4 page at a readable size.');
-  const text=(v,x,y,size,color=C.ink,bold=false,align='left')=>{ctx.font=`${bold?'700':'400'} ${size}px Arial, sans-serif`;ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(clean(v),x,y);};
-  const line=(x1,y1,x2,y2,color=C.line,w=1)=>{ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
-  const rounded=(x,y,w,h,r,fill,stroke=null,sw=1)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke();}};
-  const drawCell=(lines,x,w,top,h,size,color,bold=false,left=false,leading=size*1.18)=>{
-    const total=(lines.length-1)*leading+size,base=top+(h-total)/2+size*.82;
-    lines.forEach((value,i)=>text(value,left?x+10:x+w/2,base+i*leading,size,color,bold,left?'left':'center'));
+    let vx=M;widths.slice(0,-1).forEach(width=>{vx+=width;line(vx,y,vx,y+height,C.line,.35);});
   };
-  const checkbox=(cx,cy,checked)=>{
-    ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.fillStyle=checked?C.green:C.white;ctx.fill();ctx.strokeStyle=checked?C.green:C.muted;ctx.lineWidth=1.5;ctx.stroke();
-    if(checked){ctx.strokeStyle=C.white;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(cx-4,cy);ctx.lineTo(cx-1,cy+3);ctx.lineTo(cx+4,cy-4);ctx.stroke();}
+  const checkbox=(x,y,checked)=>{
+    circle(x,y,2.7,checked?C.green:C.white,checked?C.green:C.muted,.45);
+    if(checked){line(x-1.5,y,x-.4,y+1.1,C.white,.75);line(x-.4,y+1.1,x+1.65,y-1.25,C.white,.75);}
   };
-  ctx.fillStyle=C.white;ctx.fillRect(0,0,W,H);ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineCap='round';
-  let y=58;
-  text('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,y,15,C.muted,true);
-  text(`${activeDepartment}  /  COURSE MAP`,W-M,y,15,C.burgundy,true,'right');
-  y+=18;rounded(M,y,CW,5,2,C.burgundy);y+=54;
-  text('Course Map',M,y,44,C.navy,true);y+=34;
-  text(`${activeDepartment} - ${activeDepartment==='CSE'?'Computer Science & Engineering':'Electrical & Electronic Engineering'}`,M,y,20,C.muted);
-  text(`Generated ${generated}`,W-M,y,17,C.muted,false,'right');y+=42;
   const done=totals(),progress=done.credits/130*100;
-  const metrics=[['COMPLETED CREDITS',n(done.credits)],['REMAINING CREDITS',n(Math.max(0,130-done.credits))],['COURSES FINISHED',`${done.finished} / ${COURSES.length}`],['DEGREE COMPLETED',`${(Math.round(progress*10)/10).toFixed(1)}%`]];
-  const gap=14,boxW=(CW-gap*3)/4,boxH=78;
-  metrics.forEach(([heading,value],i)=>{const x=M+i*(boxW+gap);rounded(x,y,boxW,boxH,13,i===0?C.navy:C.pale,i===0?C.navy:C.line,1);text(heading,x+14,y+26,13,i===0?C.white:C.muted,true);text(value,x+14,y+60,29,i===0?C.white:C.navy,true);});
-  y+=98;rounded(M,y,CW,10,5,C.line);rounded(M,y,CW*Math.max(0,Math.min(1,done.credits/130)),10,5,C.green);y+=28;
-  text(`${n(done.credits)} of 130 credits completed`,M,y,16,C.muted);
-  rounded(W-M-220,y-15,13,13,3,C.lightGreen,C.lightGreen);text('Completed',W-M-201,y,15,C.muted);
-  rounded(W-M-105,y-15,13,13,3,C.lightAmber,C.lightAmber);text('Pre-advised',W-M-86,y,15,C.muted);
-  y+=42;text('Semester-wise Curriculum',M,y,25,C.navy,true);y+=17;
-  rounded(M,y,CW,headerH,9,C.navy,C.navy);
-  let x=M;const heads=['SEM.','COURSE','CR.','DONE','CR/SEM.','PREREQUISITES'];
-  heads.forEach((head,i)=>{text(head,i===1?x+12:x+widths[i]/2,y+28,14,C.white,true,i===1?'left':'center');x+=widths[i];});
-  y+=headerH;
-  const colorMap={'#009C42':'#16663D','#7135A2':'#774AAB','#F02020':'#A92F3C','#DB7000':'#A75B25','#8F2929':'#803943'};
-  COURSES.forEach((course,index)=>{
-    const row=layout.rows[index],h=row.h,completed=checkedIds.has(course.id),planned=preAdvisedIds.includes(course.id);
-    ctx.fillStyle=planned?C.lightAmber:completed?C.lightGreen:(index%2?C.lighter:C.white);ctx.fillRect(M,y,CW,h);
-    if(course.startOfSemester)line(M,y,M+CW,y,C.navy,1.4);
-    let cx=M;
-    const values=[course.startOfSemester?course.semLabel:'',null,n(course.credits),null,course.startOfSemester?n(course.semesterCredits):'',course.prerequisite];
-    values.forEach((value,i)=>{
-      if(i===1){const color=planned?C.ink:(colorMap[(course.courseColor||'').toUpperCase()]||C.ink);drawCell(row.titleLines,cx,widths[i],y,h,layout.titleSize,color,false,true,layout.titleLead);}
-      else if(i===3)checkbox(cx+widths[i]/2,y+h/2,completed);
-      else if(value){const lines=wrap(value,widths[i]-10,13,i===0||i===4);drawCell(lines,cx,widths[i],y,h,13,C.ink,i===0||i===4,false,15);}
-      cx+=widths[i];
-    });
-    drawCell(row.reqLines,M+widths.slice(0,5).reduce((a,b)=>a+b,0),widths[5],y,h,layout.reqSize,C.muted,false,true,layout.reqLead);
-    let vx=M;widths.slice(0,-1).forEach(w=>{vx+=w;line(vx,y,vx,y+h,C.line,.7);});line(M,y+h,M+CW,y+h,C.line,.8);y+=h;
+  const metrics=[
+    ['COMPLETED CREDITS',n(done.credits)],['REMAINING CREDITS',n(Math.max(0,130-done.credits))],
+    ['COURSES FINISHED',`${done.finished} / ${COURSES.length}`],['DEGREE COMPLETED',`${(Math.round(progress*10)/10).toFixed(1)}%`]
+  ];
+  ctx.fillStyle=C.white;ctx.fillRect(0,0,L.pageW,L.pageH);
+  text('NORTH SOUTH UNIVERSITY  /  ECE CURRICULUM',M,16,6.1,C.muted,true);
+  text(`${activeDepartment}  /  COURSE MAP`,L.pageW-M,16,6.1,C.burgundy,true,'right');
+  rounded(M,22,CW,2.4,1,C.burgundy);
+  text('Course Map & Suggested Courses',M,40,16.2,C.navy,true);
+  text(`${activeDepartment} - ${activeDepartment==='CSE'?'Computer Science & Engineering':'Electrical & Electronic Engineering'}`,M,52,7.1,C.muted);
+  text(`Generated ${generated}`,L.pageW-M,52,6.1,C.muted,false,'right');
+  const metricGap=5,metricW=(CW-metricGap*3)/4,metricY=59,metricH=27;
+  metrics.forEach(([heading,value],index)=>{
+    const x=M+index*(metricW+metricGap);
+    rounded(x,metricY,metricW,metricH,3,index===0?C.navy:C.pale,index===0?C.navy:C.line,.45);
+    text(heading,x+6,metricY+8.5,4.8,index===0?C.white:C.muted,true);
+    text(value,x+6,metricY+21,10.2,index===0?C.white:C.navy,true);
   });
-  rounded(M,y,CW,totalH,11,C.pale,C.line,1);line(M,y,M+CW,y,C.navy,1.5);
-  text('TOTAL CURRICULUM CREDITS: 130',M+16,y+31,17,C.navy,true);
-  text(`COMPLETED: ${n(done.credits)} / 130`,W-M-16,y+32,19,C.green,true,'right');y+=totalH+28;
-  line(M,y,W-M,y,C.line,1);y+=25;
-  text(`NSU  /  ECE Curriculum  /  ${activeDepartment}`,M,y,13,C.muted);
-  text('Page 1 of 1  ·  A4',W-M,y,13,C.muted,false,'right');
-  const filename=`ECE_Course_Map_${activeDepartment}_${slug}.jpg`;
-  const finish=url=>{const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('A4 Course Map JPEG downloaded','success');};
-  if(canvas.toBlob)canvas.toBlob(blob=>{if(!blob){toast('JPEG export failed. Please retry.','error');return;}finish(URL.createObjectURL(blob));},'image/jpeg',.94);
+  rounded(M,91,CW,3,1.5,C.line);
+  rounded(M,91,CW*Math.max(0,Math.min(1,done.credits/130)),3,1.5,C.green);
+  text(`${n(done.credits)} of 130 credits completed`,M,102,5.8,C.muted);
+  rounded(L.pageW-M-92,97,5,5,1,C.lightGreen);text('Completed',L.pageW-M-84,102,5.4,C.muted);
+  rounded(L.pageW-M-43,97,5,5,1,C.lightAmber);text('Pre-advised',L.pageW-M-35,102,5.4,C.muted);
+
+  text('SEMESTER-WISE COURSE MAP',M+2,119,8.2,C.navy,true);
+  drawHeader(['SEM.','COURSE','CR.','DONE','CR/SEM.','PREREQUISITES'],L.courseWidths,124,16,[1,5]);
+  let y=L.courseStart;
+  const courseColorMap={'#009C42':'#16663D','#7135A2':'#774AAB','#F02020':'#A92F3C','#DB7000':'#A75B25','#8F2929':'#803943'};
+  L.courseRows.forEach((row,index)=>{
+    const course=row.course,planned=preAdvisedIds.includes(course.id),completed=checkedIds.has(course.id),top=y,height=row.height;
+    rect(M,top,CW,height,planned?C.lightAmber:completed?C.lightGreen:(index%2?C.lighter:C.white));
+    if(course.startOfSemester)line(M,top,M+CW,top,C.navy,.8);
+    let x=M;
+    if(course.startOfSemester)text(String(course.semLabel||''),x+L.courseWidths[0]/2,top+height/2+1.8,5.4,C.ink,true,'center');
+    x+=L.courseWidths[0];
+    const nameColor=planned?C.ink:(courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink);
+    drawCell(row.nameLines,x,L.courseWidths[1],top,height,L.courseSize,nameColor,false,true,L.courseLead);
+    x+=L.courseWidths[1];
+    text(n(course.credits),x+L.courseWidths[2]/2,top+height/2+1.8,5.5,C.ink,false,'center');
+    x+=L.courseWidths[2];
+    checkbox(x+L.courseWidths[3]/2,top+height/2,completed);
+    x+=L.courseWidths[3];
+    if(course.startOfSemester)text(n(course.semesterCredits||0),x+L.courseWidths[4]/2,top+height/2+1.8,5.2,C.ink,true,'center');
+    x+=L.courseWidths[4];
+    if(String(course.prerequisite||'').trim())drawCell(row.reqLines,x,L.courseWidths[5],top,height,L.courseReqSize,C.muted,false,true,L.courseReqLead);
+    let vx=M;L.courseWidths.slice(0,-1).forEach(width=>{vx+=width;line(vx,top,vx,top+height,C.line,.32);});
+    line(M,top+height,M+CW,top+height,C.line,.34);
+    y+=height;
+  });
+  rect(M,y,CW,L.totalRowH,C.pale);
+  line(M,y,M+CW,y,C.navy,.9);
+  text('TOTAL CURRICULUM CREDITS: 130',M+7,y+9.8,6.2,C.navy,true);
+  text(`COMPLETED: ${n(done.credits)} / 130`,L.pageW-M-7,y+10.1,7,C.green,true,'right');
+  y+=L.totalRowH+L.sectionGap;
+
+  text('Suggested Courses',M+2,y+10.5,9,C.navy,true);
+  text(`${n(L.suggestionState.credits)} / ${n(L.suggestionState.limit)} CREDITS SUGGESTED`,L.pageW-M,y+10.2,5.5,C.green,true,'right');
+  y+=15;
+  drawHeader(['COURSE','CREDIT','PREREQUISITE','ADD COURSE'],L.suggestedWidths,y,16,[0,2]);
+  y+=16;
+  if(L.suggestedRows[0]?.empty){
+    const row=L.suggestedRows[0];
+    rect(M,y,CW,row.height,C.white);
+    text('No additional courses currently eligible.',M+CW/2,y+row.height/2+1.8,5.6,C.muted,false,'center');
+    line(M,y+row.height,M+CW,y+row.height,C.line,.35);
+    y+=row.height;
+  }else{
+    L.suggestedRows.forEach((row,index)=>{
+      const course=row.course,top=y,height=row.height;
+      rect(M,top,CW,height,index%2?C.lighter:C.white);
+      let x=M;
+      const color=courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink;
+      drawCell(row.nameLines,x,L.suggestedWidths[0],top,height,L.suggestionSize,color,false,true,L.suggestionLead);
+      x+=L.suggestedWidths[0];
+      text(n(course.credits),x+L.suggestedWidths[1]/2,top+height/2+1.8,5.5,C.ink,false,'center');
+      x+=L.suggestedWidths[1];
+      drawCell(row.reqLines,x,L.suggestedWidths[2],top,height,L.suggestionReqSize,C.muted,false,true,L.suggestionReqLead);
+      x+=L.suggestedWidths[2];
+      const cx=x+L.suggestedWidths[3]/2,cy=top+height/2;
+      const canAdd=Number(course.credits)<=L.suggestionState.available+1e-8;
+      circle(cx,cy,3.1,canAdd?C.green:'#87958D');text('+',cx,cy+1.8,5.4,C.white,true,'center');
+      let vx=M;L.suggestedWidths.slice(0,-1).forEach(width=>{vx+=width;line(vx,top,vx,top+height,C.line,.32);});
+      line(M,top+height,M+CW,top+height,C.line,.34);
+      y+=height;
+    });
+  }
+  line(M,L.footerY,L.pageW-M,L.footerY,C.line,.7);
+  text(`NSU  /  ECE Curriculum  /  ${activeDepartment}`,M,L.footerY+12,5.8,C.muted);
+  text('Page 1 of 1  /  A4',L.pageW-M,L.footerY+12,5.8,C.muted,false,'right');
+
+  const filename=`ECE_Course_Map_and_Suggestions_${activeDepartment}_${dateSlug}.jpg`;
+  const finish=url=>{
+    const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('A4 Course Map + Suggested Courses JPEG downloaded','success');
+  };
+  if(canvas.toBlob)canvas.toBlob(blob=>{
+    if(!blob){toast('JPEG export failed. Please retry.','error');return;}
+    finish(URL.createObjectURL(blob));
+  },'image/jpeg',.94);
   else finish(canvas.toDataURL('image/jpeg',.94));
 }
 
