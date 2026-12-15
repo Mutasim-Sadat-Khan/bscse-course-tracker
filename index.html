@@ -1601,7 +1601,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     <div class="course-timeline-meta">
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch" aria-hidden="true"></span> Selected class</span>
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-bus-swatch" aria-hidden="true"></span> Bus pickup → NSU arrival</span>
-      <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-return-swatch" aria-hidden="true"></span> Return departs NSU</span>
+      <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-return-swatch" aria-hidden="true"></span> Return departs NSU → 1-hour fade</span>
       <span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
     </div>
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
@@ -1609,7 +1609,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     </div>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
     <p class="course-timeline-note" id="courseTimelineNote" hidden>Some selected sections have an unsupported or unavailable time and are not shown on the timeline.</p>
-    <p class="course-timeline-bus-note">Yellow bars run from your selected pickup stop's time to the route's approximate arrival at NSU. The return marker shows the scheduled departure from NSU; the supplied PDF does not list the return arrival time at your pickup stop. Friday is not included in the current bus calculator's day mapping.</p>
+    <p class="course-timeline-bus-note">Yellow bars show the trip from your selected pickup stop to approximate arrival at NSU. The return gradient starts at the scheduled NSU departure and fades over one hour as a visual guide only; the supplied PDF does not list the return arrival time at your pickup stop. Friday is not included in the current bus calculator's day mapping.</p>
   </div>
 </section>
 
@@ -2185,10 +2185,12 @@ function renderCourseTimeline(){
   const busSchedules=advisingSelections.length?calculateBusDaySchedules():[];
   const busByDay=new Map(busSchedules.map(schedule=>[schedule.dayCode,schedule]));
   const latestBusTime=busSchedules.reduce((latest,schedule)=>{
-    return Math.max(latest,schedule.arrivalMinutes??start,schedule.returnMinutes??start);
+    // Reserve a full hour after the return departure for its fading gradient bar.
+    const returnBarEnd=schedule.returnMinutes===null?start:schedule.returnMinutes+60;
+    return Math.max(latest,schedule.arrivalMinutes??start,returnBarEnd);
   },start);
-  // Keep the catalogue's class end as the baseline, but extend the axis when
-  // a selected return departure falls later (e.g. 10:20 PM).
+  // Keep the catalogue's class end as the baseline, extending the axis far
+  // enough to display the complete one-hour return gradient when necessary.
   const end=latestBusTime>COURSE_TIMELINE_END_MINUTES
     ?Math.ceil(latestBusTime/60)*60
     :COURSE_TIMELINE_END_MINUTES;
@@ -2239,9 +2241,10 @@ function renderCourseTimeline(){
     }
 
     const bus=busByDay.get(dayCode);
-    const hasBusLane=!!bus&&(bus.pickupMinutes!==null&&bus.arrivalMinutes!==null||bus.returnMinutes!==null);
     const courseLaneCount=events.length?Math.max(...events.map(event=>event.lane+1)):0;
-    const rowHeight=Math.max(51,courseLaneCount*29+(hasBusLane?48:14));
+    // Bus bars share the first visual lane with class bars rather than adding
+    // a second bus-only lane beneath each day.
+    const rowHeight=Math.max(51,courseLaneCount*29+14);
     const blocks=events.map(event=>{
       const left=position(event.start);
       const width=Math.max(0,position(event.end)-left);
@@ -2257,13 +2260,14 @@ function renderCourseTimeline(){
         const busLeft=position(bus.pickupMinutes);
         const busWidth=Math.max(0,position(bus.arrivalMinutes)-busLeft);
         const busDetails=`${selectedRoute.name} · ${selectedStop}: pickup ${bus.pickupTime} → approximate arrival at NSU ${bus.arrivalTime}`;
-        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:${rowHeight-16}px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
+        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:7px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
       }
       if(bus.returnMinutes!==null){
         const returnPosition=position(bus.returnMinutes);
-        const align=returnPosition>=86?' is-near-end':returnPosition<=8?' is-near-start':'';
-        const returnDetails=`Return bus departs NSU at ${bus.returnTime}; the supplied schedule does not list its arrival time at ${selectedStop}.`;
-        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;top:${rowHeight-28}px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}"><span class="course-timeline-bus-return-label${align}">↩ ${esc(bus.returnTime)}</span></div>`;
+        const returnEndPosition=position(bus.returnMinutes+60);
+        const returnWidth=Math.max(0,returnEndPosition-returnPosition);
+        const returnDetails=`Return bus departs NSU at ${bus.returnTime}. The gradient spans one hour as a visual guide only; the supplied schedule does not list the arrival time at ${selectedStop}.`;
+        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:7px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}">↩ ${esc(bus.returnTime)}</div>`;
       }
     }
 
@@ -5081,21 +5085,15 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 
 
 <style id="course-timeline-bus-overlay-styles">
-  .course-timeline-bus-swatch{background:linear-gradient(90deg,#d79b08,#ffdc63);border:1px solid rgba(145,99,0,.5);box-shadow:0 1px 4px rgba(190,137,0,.2);}
-  .course-timeline-return-swatch{width:3px;height:16px;border-radius:2px;background:#f3bd36;box-shadow:0 0 0 1px rgba(145,99,0,.22);}
-  .course-timeline-bus-event{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;min-width:0;height:10px;padding:0 3px;border:1px solid rgba(143,99,0,.7);border-radius:999px;background:linear-gradient(90deg,#f6d15b,#e6aa17);color:#4b3600;box-shadow:0 1px 5px rgba(165,116,0,.28);font:900 8px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
-  .course-timeline-bus-event::before,.course-timeline-bus-event::after{content:"";position:absolute;top:50%;width:6px;height:6px;border:1px solid #8b6100;border-radius:50%;background:#ffe28a;transform:translateY(-50%);}
-  .course-timeline-bus-event::before{left:0;}
-  .course-timeline-bus-event::after{right:0;}
-  .course-timeline-bus-return{position:absolute;z-index:4;width:2px;height:18px;background:#e6ad22;box-shadow:0 0 0 1px rgba(137,94,0,.18);pointer-events:auto;}
-  .course-timeline-bus-return::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border:1px solid #8a6100;border-radius:50%;background:#ffdc63;box-shadow:0 1px 3px rgba(110,75,0,.25);}
-  .course-timeline-bus-return-label{position:absolute;left:50%;top:-21px;transform:translateX(-50%);padding:3px 5px;border:1px solid rgba(145,99,0,.5);border-radius:5px;background:#ffdf79;color:#4a3500;box-shadow:0 1px 4px rgba(110,75,0,.14);font:850 9px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;}
-  .course-timeline-bus-return-label.is-near-end{transform:translateX(-100%);}
-  .course-timeline-bus-return-label.is-near-start{transform:none;}
+  .course-timeline-bus-swatch{background:linear-gradient(90deg,#d69a08 0%,#edc04a 62%,#f8e5ad 100%);border:1px solid rgba(145,99,0,.5);box-shadow:0 1px 4px rgba(190,137,0,.2);}
+  .course-timeline-return-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(90deg,#c98500 0%,#dfa925 28%,#f0d16f 68%,rgba(248,232,190,.18) 100%);border:1px solid rgba(145,99,0,.42);box-shadow:0 1px 4px rgba(190,137,0,.16);}
+  .course-timeline-bus-event,.course-timeline-bus-return{position:absolute;z-index:2;display:flex;align-items:center;justify-content:flex-start;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
+  .course-timeline-bus-event{background:linear-gradient(90deg,#d69a08 0%,#edc04a 62%,#f8e5ad 100%);color:#493400;box-shadow:0 2px 6px rgba(145,99,0,.2);}
+  .course-timeline-bus-return{background:linear-gradient(90deg,#c98500 0%,#dfa925 28%,#f0d16f 68%,rgba(248,232,190,.18) 100%);border-color:rgba(145,99,0,.48);color:#493400;box-shadow:0 2px 6px rgba(145,99,0,.16);}
+  .course-timeline-bus-event:hover,.course-timeline-bus-return:hover{filter:brightness(1.05);z-index:3;}
   .course-timeline-bus-note{margin:8px 2px 0;color:var(--muted);font-size:11px;line-height:1.5;}
-  [data-theme="dark"] .course-timeline-bus-event{border-color:#9c771a;background:linear-gradient(90deg,#f7d45f,#e5ad1e);color:#392800;box-shadow:0 1px 6px rgba(0,0,0,.28);}
-  [data-theme="dark"] .course-timeline-bus-return{background:#f4c443;box-shadow:0 0 0 1px rgba(255,211,89,.18);}
-  [data-theme="dark"] .course-timeline-bus-return-label{border-color:#a17b1c;background:#ffe08a;color:#392800;}
+  [data-theme="dark"] .course-timeline-bus-event{background:linear-gradient(90deg,#dca20c 0%,#f0c64f 62%,#f9e7b3 100%);border-color:rgba(255,255,255,.2);color:#392800;box-shadow:0 2px 6px rgba(0,0,0,.28);}
+  [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#d18d00 0%,#e7b432 28%,#f2d67d 68%,rgba(250,236,198,.14) 100%);border-color:rgba(161,123,28,.72);color:#392800;box-shadow:0 2px 6px rgba(0,0,0,.22);}
   @media(max-width:650px){.course-timeline-bus-note{font-size:10px;}}
 </style>
 
