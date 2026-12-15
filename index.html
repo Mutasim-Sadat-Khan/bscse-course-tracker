@@ -1416,18 +1416,24 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--light);overscroll-behavior-x:contain;scrollbar-width:thin;}
   .course-timeline-grid{min-width:1080px;padding:0 12px 8px;}
   .course-timeline-axis-row,.course-timeline-day-row{display:grid;grid-template-columns:116px minmax(0,1fr);}
-  .course-timeline-axis-row{height:43px;border-bottom:1px solid var(--line);}
+  .course-timeline-axis-row{height:52px;border-bottom:1px solid var(--line);}
   .course-timeline-axis-label{display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;}
-  .course-timeline-axis-track{position:relative;min-width:0;}
-  .course-timeline-hour{position:absolute;bottom:8px;transform:translateX(-50%);color:var(--muted);font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .course-timeline-axis-track{position:relative;min-width:0;overflow:hidden;}
+  .course-timeline-hour{position:absolute;bottom:6px;transform:translateX(-50%);color:var(--muted);font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .course-timeline-hour.is-first{transform:none;}
   .course-timeline-hour.is-last{transform:translateX(-100%);}
-  .course-timeline-day-row{min-height:51px;border-bottom:1px solid var(--line);}
+  .course-timeline-day-row{min-height:38px;border-bottom:1px solid var(--line);}
   .course-timeline-day-row:last-child{border-bottom:0;}
-  .course-timeline-day-label{display:flex;align-items:center;padding:8px 12px;color:var(--ink);font-size:12px;font-weight:800;white-space:nowrap;}
-  .course-timeline-track{position:relative;min-width:0;overflow:hidden;background:rgba(255,255,255,.16);}
-  .course-timeline-gridline{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.8;pointer-events:none;}
-  .course-timeline-event{position:absolute;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
+  .course-timeline-day-label{display:flex;align-items:center;padding:5px 12px;color:var(--ink);font-size:12px;font-weight:800;white-space:nowrap;}
+  .course-timeline-track{position:relative;min-width:0;overflow:hidden;background:rgba(255,255,255,.10);}
+  .course-timeline-period-band{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;}
+  .course-timeline-period-band.morning{background:rgba(45,164,108,.075);}
+  .course-timeline-period-band.afternoon{background:rgba(76,139,190,.075);}
+  .course-timeline-period-band.evening{background:rgba(142,112,184,.075);}
+  .course-timeline-period-label{position:absolute;top:4px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:9px;font-weight:850;letter-spacing:.09em;white-space:nowrap;opacity:.82;pointer-events:none;}
+  .course-timeline-gridline{position:absolute;top:0;bottom:0;z-index:1;width:1px;background:var(--line);opacity:.8;pointer-events:none;}
+  .course-timeline-gridline.is-period-boundary{width:2px;background:#32a96e;opacity:.95;z-index:2;}
+  .course-timeline-event{position:absolute;z-index:3;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
   .course-timeline-event:hover{filter:brightness(1.07);z-index:3;}
   .course-timeline-empty,.course-timeline-note{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.5;}
   .course-timeline-empty[hidden],.course-timeline-note[hidden]{display:none;}
@@ -1435,13 +1441,17 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   [data-theme="dark"] .course-timeline-range{background:#1d3c2d;border-color:#356b51;color:#a9f1c5;}
   [data-theme="dark"] .course-timeline-day-label{color:#e8eff8;}
   [data-theme="dark"] .course-timeline-gridline{background:#3b4c5d;}
+  [data-theme="dark"] .course-timeline-period-band.morning{background:rgba(45,177,115,.105);}
+  [data-theme="dark"] .course-timeline-period-band.afternoon{background:rgba(83,151,207,.105);}
+  [data-theme="dark"] .course-timeline-period-band.evening{background:rgba(157,126,202,.105);}
+  [data-theme="dark"] .course-timeline-gridline.is-period-boundary{background:#39c47d;}
   [data-theme="dark"] .course-timeline-event{background:linear-gradient(135deg,#168a58,#2fa96d);border-color:rgba(255,255,255,.18);}
   @media(max-width:800px){
     .course-timeline-section{padding:0 10px 12px;}
     .course-timeline-section>.major-section-heading{margin:0 -10px 12px;}
     .course-timeline-grid{min-width:1030px;padding:0 8px 7px;}
     .course-timeline-axis-row,.course-timeline-day-row{grid-template-columns:102px minmax(0,1fr);}
-    .course-timeline-day-label{padding:7px 8px;font-size:11px;}
+    .course-timeline-day-label{padding:5px 8px;font-size:11px;}
     .course-timeline-axis-label{padding:0 8px;}
   }
 </style>
@@ -1609,7 +1619,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     </div>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
     <p class="course-timeline-note" id="courseTimelineNote" hidden>Some selected sections have an unsupported or unavailable time and are not shown on the timeline.</p>
-    <p class="course-timeline-bus-note">Yellow bars show the trip from your selected pickup stop to approximate arrival at NSU. The return gradient starts at the scheduled NSU departure and fades over one hour as a visual guide only; the supplied PDF does not list the return arrival time at your pickup stop. Friday is not included in the current bus calculator's day mapping.</p>
+    <p class="course-timeline-bus-note">Yellow bars show the trip from your selected pickup stop to approximate arrival at NSU. The return gradient starts at the scheduled NSU departure and fades over one hour as a visual guide only; the supplied PDF does not list the return arrival time at your pickup stop. Friday is omitted because it is not included in the current bus calculator's day mapping.</p>
   </div>
 </section>
 
@@ -2198,7 +2208,18 @@ function renderCourseTimeline(){
   const ticks=[];
   for(let minute=start;minute<=end;minute+=60)ticks.push(minute);
   const position=minute=>Math.max(0,Math.min(100,((minute-start)/duration)*100));
-  const gridlines=ticks.map(minute=>`<span class="course-timeline-gridline" style="left:${position(minute)}%" aria-hidden="true"></span>`).join('');
+  const periodBoundaries=[8*60,12*60,17*60];
+  const periods=[
+    {start:8*60,end:12*60,label:'MORNING',kind:'morning'},
+    {start:12*60,end:17*60,label:'AFTERNOON',kind:'afternoon'},
+    {start:17*60,end:end,label:'EVENING',kind:'evening'}
+  ].filter(period=>period.end>period.start);
+  const periodBands=periods.map(period=>`<span class="course-timeline-period-band ${period.kind}" style="left:${position(period.start)}%;width:${Math.max(0,position(period.end)-position(period.start))}%" aria-hidden="true"></span>`).join('');
+  const periodLabels=periods.map(period=>`<span class="course-timeline-period-label" style="left:${position(period.start)}%;width:${Math.max(0,position(period.end)-position(period.start))}%" aria-hidden="true">${period.label}</span>`).join('');
+  const gridlines=ticks.map(minute=>{
+    const boundary=periodBoundaries.includes(minute);
+    return `<span class="course-timeline-gridline${boundary?' is-period-boundary':''}" style="left:${position(minute)}%" aria-hidden="true"></span>`;
+  }).join('');
   const axis=ticks.map((minute,index)=>{
     const state=index===0?' is-first':index===ticks.length-1?' is-last':'';
     return `<span class="course-timeline-hour${state}" style="left:${position(minute)}%" aria-hidden="true">${esc(formatCourseTimelineClock(minute,false))}</span>`;
@@ -2244,13 +2265,13 @@ function renderCourseTimeline(){
     const courseLaneCount=events.length?Math.max(...events.map(event=>event.lane+1)):0;
     // Bus bars share the first visual lane with class bars rather than adding
     // a second bus-only lane beneath each day.
-    const rowHeight=Math.max(51,courseLaneCount*29+14);
+    const rowHeight=Math.max(38,courseLaneCount*24+14);
     const blocks=events.map(event=>{
       const left=position(event.start);
       const width=Math.max(0,position(event.end)-left);
       const details=[event.code,event.section?`Section ${event.section}`:'',event.time,event.room?`Room ${event.room}`:''].filter(Boolean).join(' · ');
       const label=event.section?`${event.code} · ${event.section}`:event.code;
-      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${7+event.lane*29}px" title="${esc(details)}" aria-label="${esc(details)}">${esc(label)}</div>`;
+      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" title="${esc(details)}" aria-label="${esc(details)}">${esc(label)}</div>`;
     }).join('');
 
     let busBar='';
@@ -2260,24 +2281,24 @@ function renderCourseTimeline(){
         const busLeft=position(bus.pickupMinutes);
         const busWidth=Math.max(0,position(bus.arrivalMinutes)-busLeft);
         const busDetails=`${selectedRoute.name} · ${selectedStop}: pickup ${bus.pickupTime} → approximate arrival at NSU ${bus.arrivalTime}`;
-        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:7px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
+        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:8px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
       }
       if(bus.returnMinutes!==null){
         const returnPosition=position(bus.returnMinutes);
         const returnEndPosition=position(bus.returnMinutes+60);
         const returnWidth=Math.max(0,returnEndPosition-returnPosition);
         const returnDetails=`Return bus departs NSU at ${bus.returnTime}. The gradient spans one hour as a visual guide only; the supplied schedule does not list the arrival time at ${selectedStop}.`;
-        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:7px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}">↩ ${esc(bus.returnTime)}</div>`;
+        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:8px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}">↩ ${esc(bus.returnTime)}</div>`;
       }
     }
 
     return `<div class="course-timeline-day-row" style="height:${rowHeight}px">
       <div class="course-timeline-day-label">${dayName}</div>
-      <div class="course-timeline-track">${gridlines}${blocks}${busBar}${returnMarker}</div>
+      <div class="course-timeline-track">${periodBands}${gridlines}${blocks}${busBar}${returnMarker}</div>
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${axis}</div></div>${rows}`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${gridlines}${axis}</div></div>${rows}`;
   if(empty)empty.hidden=advisingSelections.length>0;
   if(note)note.hidden=!unsupported;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
@@ -2353,7 +2374,7 @@ const NSU_BUS_ROUTES = {
   ],returns:['11:20 AM','2:40 PM']}
 };
 const NSU_BUS_DAYS=[['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday'],['A','Saturday']];
-const COURSE_TIMELINE_DAYS=[['A','Saturday'],['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday'],['F','Friday']];
+const COURSE_TIMELINE_DAYS=[['A','Saturday'],['S','Sunday'],['M','Monday'],['T','Tuesday'],['W','Wednesday'],['R','Thursday']];
 const COURSE_TIMELINE_START_MINUTES=6*60;
 // The embedded catalogue mirrors the supplied offered-courses.html file.
 // Derive the last hour from all parseable offered sections (10:10 PM in this catalogue).
@@ -5085,15 +5106,15 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 
 
 <style id="course-timeline-bus-overlay-styles">
-  .course-timeline-bus-swatch{background:linear-gradient(90deg,#d69a08 0%,#edc04a 62%,#f8e5ad 100%);border:1px solid rgba(145,99,0,.5);box-shadow:0 1px 4px rgba(190,137,0,.2);}
-  .course-timeline-return-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(90deg,#c98500 0%,#dfa925 28%,#f0d16f 68%,rgba(248,232,190,.18) 100%);border:1px solid rgba(145,99,0,.42);box-shadow:0 1px 4px rgba(190,137,0,.16);}
-  .course-timeline-bus-event,.course-timeline-bus-return{position:absolute;z-index:2;display:flex;align-items:center;justify-content:flex-start;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
-  .course-timeline-bus-event{background:linear-gradient(90deg,#d69a08 0%,#edc04a 62%,#f8e5ad 100%);color:#493400;box-shadow:0 2px 6px rgba(145,99,0,.2);}
-  .course-timeline-bus-return{background:linear-gradient(90deg,#c98500 0%,#dfa925 28%,#f0d16f 68%,rgba(248,232,190,.18) 100%);border-color:rgba(145,99,0,.48);color:#493400;box-shadow:0 2px 6px rgba(145,99,0,.16);}
-  .course-timeline-bus-event:hover,.course-timeline-bus-return:hover{filter:brightness(1.05);z-index:3;}
+  .course-timeline-bus-swatch{background:#c18a08;border:1px solid rgba(145,99,0,.5);box-shadow:0 1px 4px rgba(190,137,0,.2);}
+  .course-timeline-return-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(90deg,#bd8000 0%,rgba(189,128,0,.78) 48%,rgba(189,128,0,0) 100%);border:0;box-shadow:none;}
+  .course-timeline-bus-event,.course-timeline-bus-return{position:absolute;z-index:3;display:flex;align-items:center;justify-content:flex-start;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
+  .course-timeline-bus-event{background:#c18a08;color:#fff;border-color:rgba(255,255,255,.22);box-shadow:0 2px 6px rgba(88,62,0,.22);}
+  .course-timeline-bus-return{background:linear-gradient(90deg,#bd8000 0%,rgba(189,128,0,.88) 22%,rgba(189,128,0,.55) 56%,rgba(189,128,0,.20) 82%,rgba(189,128,0,0) 100%);border:0;border-left:2px solid #e4b53f;border-radius:0 6px 6px 0;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65);box-shadow:none;}
+  .course-timeline-bus-event:hover,.course-timeline-bus-return:hover{filter:brightness(1.05);z-index:4;}
   .course-timeline-bus-note{margin:8px 2px 0;color:var(--muted);font-size:11px;line-height:1.5;}
-  [data-theme="dark"] .course-timeline-bus-event{background:linear-gradient(90deg,#dca20c 0%,#f0c64f 62%,#f9e7b3 100%);border-color:rgba(255,255,255,.2);color:#392800;box-shadow:0 2px 6px rgba(0,0,0,.28);}
-  [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#d18d00 0%,#e7b432 28%,#f2d67d 68%,rgba(250,236,198,.14) 100%);border-color:rgba(161,123,28,.72);color:#392800;box-shadow:0 2px 6px rgba(0,0,0,.22);}
+  [data-theme="dark"] .course-timeline-bus-event{background:#c9940d;border-color:rgba(255,255,255,.2);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28);}
+  [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#c58b08 0%,rgba(197,139,8,.88) 22%,rgba(197,139,8,.55) 56%,rgba(197,139,8,.20) 82%,rgba(197,139,8,0) 100%);border:0;border-left:2px solid #e8bf52;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:none;}
   @media(max-width:650px){.course-timeline-bus-note{font-size:10px;}}
 </style>
 
