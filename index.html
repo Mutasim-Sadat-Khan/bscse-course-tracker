@@ -1600,6 +1600,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   <div class="course-timeline-content">
     <div class="course-timeline-meta">
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch" aria-hidden="true"></span> Selected class</span>
+      <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-bus-swatch" aria-hidden="true"></span> Bus pickup → NSU arrival</span>
+      <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-return-swatch" aria-hidden="true"></span> Return departs NSU</span>
       <span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
     </div>
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
@@ -1607,6 +1609,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     </div>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
     <p class="course-timeline-note" id="courseTimelineNote" hidden>Some selected sections have an unsupported or unavailable time and are not shown on the timeline.</p>
+    <p class="course-timeline-bus-note">Yellow bars run from your selected pickup stop's time to the route's approximate arrival at NSU. The return marker shows the scheduled departure from NSU; the supplied PDF does not list the return arrival time at your pickup stop. Friday is not included in the current bus calculator's day mapping.</p>
   </div>
 </section>
 
@@ -2179,7 +2182,16 @@ function renderCourseTimeline(){
   if(!grid)return;
 
   const start=COURSE_TIMELINE_START_MINUTES;
-  const end=COURSE_TIMELINE_END_MINUTES;
+  const busSchedules=advisingSelections.length?calculateBusDaySchedules():[];
+  const busByDay=new Map(busSchedules.map(schedule=>[schedule.dayCode,schedule]));
+  const latestBusTime=busSchedules.reduce((latest,schedule)=>{
+    return Math.max(latest,schedule.arrivalMinutes??start,schedule.returnMinutes??start);
+  },start);
+  // Keep the catalogue's class end as the baseline, but extend the axis when
+  // a selected return departure falls later (e.g. 10:20 PM).
+  const end=latestBusTime>COURSE_TIMELINE_END_MINUTES
+    ?Math.ceil(latestBusTime/60)*60
+    :COURSE_TIMELINE_END_MINUTES;
   const duration=end-start;
   const ticks=[];
   for(let minute=start;minute<=end;minute+=60)ticks.push(minute);
@@ -2214,6 +2226,8 @@ function renderCourseTimeline(){
     }
   }
 
+  const selectedRoute=NSU_BUS_ROUTES[busPreference.route]||NSU_BUS_ROUTES['1'];
+  const selectedStop=selectedRoute.stops[busPreference.stop]||selectedRoute.stops[0];
   const rows=COURSE_TIMELINE_DAYS.map(([dayCode,dayName])=>{
     const events=(byDay.get(dayCode)||[]).sort((a,b)=>a.start-b.start||a.end-b.end);
     const laneEnds=[];
@@ -2223,7 +2237,11 @@ function renderCourseTimeline(){
       else laneEnds[lane]=event.end;
       event.lane=lane;
     }
-    const rowHeight=Math.max(51,events.length?events.reduce((max,event)=>Math.max(max,event.lane+1),1)*29+14:51);
+
+    const bus=busByDay.get(dayCode);
+    const hasBusLane=!!bus&&(bus.pickupMinutes!==null&&bus.arrivalMinutes!==null||bus.returnMinutes!==null);
+    const courseLaneCount=events.length?Math.max(...events.map(event=>event.lane+1)):0;
+    const rowHeight=Math.max(51,courseLaneCount*29+(hasBusLane?48:14));
     const blocks=events.map(event=>{
       const left=position(event.start);
       const width=Math.max(0,position(event.end)-left);
@@ -2231,9 +2249,27 @@ function renderCourseTimeline(){
       const label=event.section?`${event.code} · ${event.section}`:event.code;
       return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${7+event.lane*29}px" title="${esc(details)}" aria-label="${esc(details)}">${esc(label)}</div>`;
     }).join('');
+
+    let busBar='';
+    let returnMarker='';
+    if(bus){
+      if(bus.pickupMinutes!==null&&bus.arrivalMinutes!==null&&bus.arrivalMinutes>bus.pickupMinutes){
+        const busLeft=position(bus.pickupMinutes);
+        const busWidth=Math.max(0,position(bus.arrivalMinutes)-busLeft);
+        const busDetails=`${selectedRoute.name} · ${selectedStop}: pickup ${bus.pickupTime} → approximate arrival at NSU ${bus.arrivalTime}`;
+        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:${rowHeight-16}px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
+      }
+      if(bus.returnMinutes!==null){
+        const returnPosition=position(bus.returnMinutes);
+        const align=returnPosition>=86?' is-near-end':returnPosition<=8?' is-near-start':'';
+        const returnDetails=`Return bus departs NSU at ${bus.returnTime}; the supplied schedule does not list its arrival time at ${selectedStop}.`;
+        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;top:${rowHeight-28}px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}"><span class="course-timeline-bus-return-label${align}">↩ ${esc(bus.returnTime)}</span></div>`;
+      }
+    }
+
     return `<div class="course-timeline-day-row" style="height:${rowHeight}px">
       <div class="course-timeline-day-label">${dayName}</div>
-      <div class="course-timeline-track">${gridlines}${blocks}</div>
+      <div class="course-timeline-track">${gridlines}${blocks}${busBar}${returnMarker}</div>
     </div>`;
   }).join('');
 
@@ -2242,7 +2278,6 @@ function renderCourseTimeline(){
   if(note)note.hidden=!unsupported;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
-
 function selectOfferedSection(code,section){
   code=String(code||'').replace(/\s+/g,'').toUpperCase();
   section=String(section??'').trim();
@@ -2334,6 +2369,47 @@ function busClockMinutes(value){
   let hour=Number(match[1])%12;if(match[3].toUpperCase()==='P')hour+=12;
   return hour*60+Number(match[2]);
 }
+function calculateBusDaySchedules(route=NSU_BUS_ROUTES[busPreference.route]||NSU_BUS_ROUTES['1'],stopIndex=busPreference.stop){
+  if(!route||!advisingSelections.length)return [];
+  if(!Number.isInteger(stopIndex)||stopIndex<0||stopIndex>=route.stops.length)stopIndex=0;
+  const byDay=new Map();
+  for(const item of advisingSelections){
+    const classTimes=[item.time,...(item.labTime?[item.labTime]:[])];
+    for(const classTime of classTimes){
+      const parsed=parseOfferedSchedule(classTime);
+      if(!parsed)continue;
+      for(const day of parsed.days){
+        if(!byDay.has(day))byDay.set(day,[]);
+        byDay.get(day).push({courseCode:item.courseCode,time:classTime,start:parsed.start,end:parsed.end});
+      }
+    }
+  }
+
+  return NSU_BUS_DAYS.filter(([code])=>byDay.has(code)).map(([dayCode,dayName])=>{
+    const classes=byDay.get(dayCode).sort((a,b)=>a.start-b.start);
+    const firstStart=Math.min(...classes.map(item=>item.start));
+    const lastEnd=Math.max(...classes.map(item=>item.end));
+    // Choose the latest-arriving inbound service that still reaches NSU by the first class.
+    const inbound=route.services.map(service=>({service,arrival:busClockMinutes(service.arrival)}))
+      .filter(item=>item.arrival!==null&&item.arrival<=firstStart)
+      .sort((a,b)=>b.arrival-a.arrival)[0];
+    // Choose the first scheduled NSU departure at or after the day's final class.
+    const returnBus=route.returns.map(time=>({time,minutes:busClockMinutes(time)}))
+      .filter(item=>item.minutes!==null&&item.minutes>=lastEnd)
+      .sort((a,b)=>a.minutes-b.minutes)[0];
+    const pickupTime=inbound?.service.pickup[stopIndex]||null;
+    return {
+      dayCode,dayName,classes,firstStart,lastEnd,
+      pickupTime,
+      pickupMinutes:busClockMinutes(pickupTime),
+      arrivalTime:inbound?.service.arrival||null,
+      arrivalMinutes:busClockMinutes(inbound?.service.arrival),
+      returnTime:returnBus?.time||null,
+      returnMinutes:returnBus?.minutes??null
+    };
+  });
+}
+
 function renderBusSchedule(){
   const routeSelect=byId('busRouteSelect'),stopSelect=byId('busStopSelect'),body=byId('busScheduleRows');
   if(!routeSelect||!stopSelect||!body)return;
@@ -2347,56 +2423,33 @@ function renderBusSchedule(){
     body.innerHTML='<tr><td colspan="4">Select your offered course sections above. Your weekly bus schedule will be calculated automatically from those class times.</td></tr>';
     return;
   }
-  const byDay=new Map();
-  for(const item of advisingSelections){
-    const classTimes=[item.time,...(item.labTime?[item.labTime]:[])];
-    for(const classTime of classTimes){
-      const parsed=parseOfferedSchedule(classTime);
-      if(!parsed)continue;
-      for(const day of parsed.days){
-        if(!byDay.has(day))byDay.set(day,[]);
-        byDay.get(day).push({courseCode:item.courseCode,time:classTime,start:parsed.start,end:parsed.end});
-      }
-    }
-  }
-  const orderedDays=NSU_BUS_DAYS.filter(([code])=>byDay.has(code));
-  if(!orderedDays.length){
+
+  const schedules=calculateBusDaySchedules(route,busPreference.stop);
+  if(!schedules.length){
     body.innerHTML='<tr><td colspan="4">The selected sections do not contain supported class-day/time information, so bus times cannot be calculated.</td></tr>';
     return;
   }
-  const stopIndex=busPreference.stop;
-  const rows=orderedDays.map(([dayCode,dayName])=>{
-    const classes=byDay.get(dayCode).sort((a,b)=>a.start-b.start);
-    const firstStart=Math.min(...classes.map(x=>x.start));
-    const lastEnd=Math.max(...classes.map(x=>x.end));
-    // Choose the latest-arriving inbound service that still reaches NSU by the first class.
-    const inbound=route.services.map(service=>({service,arrival:busClockMinutes(service.arrival)}))
-      .filter(x=>x.arrival!==null&&x.arrival<=firstStart)
-      .sort((a,b)=>b.arrival-a.arrival)[0];
-    // Choose the first scheduled NSU departure at or after the day's final class.
-    const returnBus=route.returns.map(time=>({time,minutes:busClockMinutes(time)}))
-      .filter(x=>x.minutes!==null&&x.minutes>=lastEnd)
-      .sort((a,b)=>a.minutes-b.minutes)[0];
-    const formatBusTime=minutes=>{
-      const hour24=Math.floor(minutes/60),minute=minutes%60;
-      const suffix=hour24>=12?'PM':'AM',hour12=hour24%12||12;
-      return `${hour12}:${String(minute).padStart(2,'0')} ${suffix}`;
-    };
-    const classRange=`${formatBusTime(firstStart)} - ${formatBusTime(lastEnd)}`;
-    const pickup=inbound?inbound.service.pickup[stopIndex]:'No suitable bus';
-    const returnText=returnBus?returnBus.time:'No later bus';
+  const formatBusTime=minutes=>{
+    const hour24=Math.floor(minutes/60),minute=minutes%60;
+    const suffix=hour24>=12?'PM':'AM',hour12=hour24%12||12;
+    return `${hour12}:${String(minute).padStart(2,'0')} ${suffix}`;
+  };
+  body.innerHTML=schedules.map(schedule=>{
+    const classRange=`${formatBusTime(schedule.firstStart)} - ${formatBusTime(schedule.lastEnd)}`;
+    const pickup=schedule.pickupTime||'No suitable bus';
+    const returnText=schedule.returnTime||'No later bus';
     return `<tr>
-      <td>${dayName}</td>
+      <td>${schedule.dayName}</td>
       <td class="bus-class-list">${classRange}</td>
-      <td class="${inbound?'bus-good':'bus-unavailable'}">${esc(pickup)}</td>
-      <td class="${returnBus?'bus-good':'bus-unavailable'}">${esc(returnText)}</td>
+      <td class="${schedule.pickupTime?'bus-good':'bus-unavailable'}">${esc(pickup)}</td>
+      <td class="${schedule.returnTime?'bus-good':'bus-unavailable'}">${esc(returnText)}</td>
     </tr>`;
-  });
-  body.innerHTML=rows.join('');
+  }).join('');
 }
 function saveBusPreference(){
   try{localStorage.setItem(NSU_BUS_PREF_KEY,JSON.stringify(busPreference));}catch(_){}
   renderBusSchedule();
+  renderCourseTimeline();
   // Bus preferences are part of the normal snapshot, so they use the same
   // local persistence, conflict-safe transaction, and Firestore live listener.
   revision++;
@@ -5024,6 +5077,26 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     border-color: #84909c !important;
   }
 }
+</style>
+
+
+<style id="course-timeline-bus-overlay-styles">
+  .course-timeline-bus-swatch{background:linear-gradient(90deg,#d79b08,#ffdc63);border:1px solid rgba(145,99,0,.5);box-shadow:0 1px 4px rgba(190,137,0,.2);}
+  .course-timeline-return-swatch{width:3px;height:16px;border-radius:2px;background:#f3bd36;box-shadow:0 0 0 1px rgba(145,99,0,.22);}
+  .course-timeline-bus-event{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;min-width:0;height:10px;padding:0 3px;border:1px solid rgba(143,99,0,.7);border-radius:999px;background:linear-gradient(90deg,#f6d15b,#e6aa17);color:#4b3600;box-shadow:0 1px 5px rgba(165,116,0,.28);font:900 8px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
+  .course-timeline-bus-event::before,.course-timeline-bus-event::after{content:"";position:absolute;top:50%;width:6px;height:6px;border:1px solid #8b6100;border-radius:50%;background:#ffe28a;transform:translateY(-50%);}
+  .course-timeline-bus-event::before{left:0;}
+  .course-timeline-bus-event::after{right:0;}
+  .course-timeline-bus-return{position:absolute;z-index:4;width:2px;height:18px;background:#e6ad22;box-shadow:0 0 0 1px rgba(137,94,0,.18);pointer-events:auto;}
+  .course-timeline-bus-return::before{content:"";position:absolute;left:-3px;top:-3px;width:8px;height:8px;border:1px solid #8a6100;border-radius:50%;background:#ffdc63;box-shadow:0 1px 3px rgba(110,75,0,.25);}
+  .course-timeline-bus-return-label{position:absolute;left:50%;top:-21px;transform:translateX(-50%);padding:3px 5px;border:1px solid rgba(145,99,0,.5);border-radius:5px;background:#ffdf79;color:#4a3500;box-shadow:0 1px 4px rgba(110,75,0,.14);font:850 9px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;}
+  .course-timeline-bus-return-label.is-near-end{transform:translateX(-100%);}
+  .course-timeline-bus-return-label.is-near-start{transform:none;}
+  .course-timeline-bus-note{margin:8px 2px 0;color:var(--muted);font-size:11px;line-height:1.5;}
+  [data-theme="dark"] .course-timeline-bus-event{border-color:#9c771a;background:linear-gradient(90deg,#f7d45f,#e5ad1e);color:#392800;box-shadow:0 1px 6px rgba(0,0,0,.28);}
+  [data-theme="dark"] .course-timeline-bus-return{background:#f4c443;box-shadow:0 0 0 1px rgba(255,211,89,.18);}
+  [data-theme="dark"] .course-timeline-bus-return-label{border-color:#a17b1c;background:#ffe08a;color:#392800;}
+  @media(max-width:650px){.course-timeline-bus-note{font-size:10px;}}
 </style>
 
 </body>
