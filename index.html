@@ -772,6 +772,9 @@
 .advising-selection-table th{padding:9px 8px;text-align:left;background:#24483a;color:#fff;white-space:nowrap;}
 .advising-selection-table td{padding:9px 8px;border-top:1px solid var(--line,#d7e1dc);color:var(--text,#25382f);overflow-wrap:anywhere;}
 .advising-selection-table .advising-fees{min-width:55px;}
+.advising-selection-table .advising-time{white-space:normal;min-width:190px;line-height:1.45;}
+.advising-selection-table .advising-time-line{display:block;white-space:nowrap;}
+.advising-selection-table .advising-time-line + .advising-time-line{margin-top:3px;}
 .advising-selection-table .advising-remove-btn{width:27px!important;height:27px!important;}
 @media(max-width:650px){
   #planTable{width:100%!important;min-width:0!important;table-layout:fixed!important;}
@@ -2090,10 +2093,12 @@ function renderAdvisingSelectionTable(){
     const tuition=credits*6500;
     const sectionText=item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:item.section;
     const facultyText=item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:item.faculty;
-    const timeText=item.labCourseCode?`${item.time} | ${item.labTime}`:item.time;
+    const timeHtml=item.labCourseCode
+      ? `<div class="advising-time-line">${esc(item.time)}</div><div class="advising-time-line">${esc(item.labTime)}</div>`
+      : `<div class="advising-time-line">${esc(item.time)}</div>`;
     const roomText=item.labCourseCode?`${item.room} / ${item.labRoom}`:item.room;
     return `<tr>
-      <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}${item.labCourseCode?`<div class="advising-lab-sub">${esc(item.labCourseCode)}</div>`:''}</td><td>${esc(sectionText)}</td><td>${esc(facultyText)}</td><td>${esc(timeText)}</td><td>${esc(roomText)}</td><td class="advising-fees" data-credits="${credits}">৳${money(tuition)}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
+      <td class="advising-sl">${index+1}</td><td>${esc(item.courseCode)}${item.labCourseCode?`<div class="advising-lab-sub">${esc(item.labCourseCode)}</div>`:''}</td><td>${esc(sectionText)}</td><td>${esc(facultyText)}</td><td class="advising-time">${timeHtml}</td><td>${esc(roomText)}</td><td class="advising-fees" data-credits="${credits}">৳${money(tuition)}</td><td><button type="button" class="circle-action advising-remove-btn" data-remove-advising="${esc(item.courseCode)}" aria-label="Remove ${esc(item.courseCode)} section ${esc(item.section)}">×</button></td>
     </tr>`;
   }).join('');
 }
@@ -3696,7 +3701,7 @@ function exportAdvisingTablesJpeg() {
   const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean);
   const pw=[90,1000,110,220],aw=[60,210,80,120,65,400,180,365];
   const planRows=plans.map(c=>{const l=wrap(displayCourseName(c),pw[1]-30,24);return {c,l,h:Math.max(58,24+l.length*30)};});
-  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),item.labCourseCode?`${item.time} | ${item.labTime}`:String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const widths=aw.slice(1);const ls=vals.map((v,i)=>wrap(v,widths[i]-18,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
+  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const widths=aw.slice(1);const ls=vals.map((v,i)=>i===4&&item.labCourseCode?[...wrap(item.time,widths[i]-18,18),...wrap(item.labTime,widths[i]-18,18)]:wrap(v,widths[i]-18,18,i===0));return {item,ls,h:Math.max(58,24+Math.max(...ls.map(x=>x.length))*24)};});
   const feeH=48+fees.fixedFees.length*34+48+36;
   const planH=90+58+planRows.reduce((sum,r)=>sum+r.h,0)+68;
   const advH=90+58+Math.max(1,advRows.length)*58+advRows.reduce((sum,r)=>sum+r.h-58,0)+feeH+65;
@@ -3719,7 +3724,37 @@ function exportAdvisingTablesJpeg() {
   const feeLines=[['Tuition total',money(fees.tuition)],...fees.fixedFees.map(f=>[f.label,money(f.amount)])];
   feeLines.forEach(([label,value],i)=>{const yy=y+i*rowH;ctx.fillStyle=i%2?C.lighter:C.white;ctx.fillRect(M,yy,CW,rowH);txt(label,feeLeft,yy+23,19,C.ink,i===0);txt(value,feeRight,yy+23,19,C.ink,true,'right');line(M,yy+rowH,W-M,yy+rowH);});
   y+=feeLines.length*rowH+8;ctx.fillStyle=C.lightGreen;ctx.fillRect(M,y,CW,48);txt('GRAND TOTAL',feeLeft,y+31,23,C.navy,true);txt(`৳ ${money(fees.total)}`,feeRight,y+32,25,C.green,true,'right');
-  canvas.toBlob(blob=>{if(!blob){toast('JPEG export failed. Please retry.','error');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('JPEG tables downloaded','success');},'image/jpeg',0.94);
+  // Place the complete advising layout on a true A4 portrait canvas (300 dpi).
+  // The content is uniformly scaled to fit, so no rows or fee details are clipped.
+  const pageCanvas=document.createElement('canvas');
+  pageCanvas.width=2480;
+  pageCanvas.height=3508;
+  const pageCtx=pageCanvas.getContext('2d');
+  pageCtx.fillStyle=C.white;
+  pageCtx.fillRect(0,0,pageCanvas.width,pageCanvas.height);
+  const pagePadding=105;
+  const fitScale=Math.min(
+    (pageCanvas.width-pagePadding*2)/canvas.width,
+    (pageCanvas.height-pagePadding*2-80)/canvas.height
+  );
+  const drawWidth=canvas.width*fitScale;
+  const drawHeight=canvas.height*fitScale;
+  const drawX=(pageCanvas.width-drawWidth)/2;
+  const drawY=Math.max(pagePadding,(pageCanvas.height-drawHeight)/2);
+  pageCtx.drawImage(canvas,drawX,drawY,drawWidth,drawHeight);
+  pageCtx.strokeStyle=C.line;
+  pageCtx.lineWidth=2;
+  pageCtx.beginPath();
+  pageCtx.moveTo(pagePadding,pageCanvas.height-92);
+  pageCtx.lineTo(pageCanvas.width-pagePadding,pageCanvas.height-92);
+  pageCtx.stroke();
+  pageCtx.font='22px Arial';
+  pageCtx.fillStyle=C.muted;
+  pageCtx.textAlign='left';
+  pageCtx.fillText(`NSU  /  ECE Curriculum  /  ${activeDepartment}`,pagePadding,pageCanvas.height-52);
+  pageCtx.textAlign='right';
+  pageCtx.fillText('Page 1 of 1  /  A4',pageCanvas.width-pagePadding,pageCanvas.height-52);
+  pageCanvas.toBlob(blob=>{if(!blob){toast('JPEG export failed. Please retry.','error');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ECE_Selected_Course_Tables_${activeDepartment}_${slug}_A4.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('A4 advising JPEG downloaded','success');},'image/jpeg',0.94);
 }
 
 function exportAdvisingTablesPdf() {
@@ -3747,7 +3782,7 @@ function exportAdvisingTablesPdf() {
   const plans=preAdvisedIds.map(id=>courseById.get(id)).filter(Boolean),pw=[25,310,45,102];
   const planRows=plans.map(c=>({c,lines:wrap(displayCourseName(c),pw[1]-9,6.5),h:Math.max(13,5+Math.min(2,wrap(displayCourseName(c),pw[1]-9,6.5).length)*7.2)}));
   const advW=[22,65,35,42,24,130,55,147];
-  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),item.labCourseCode?`${item.time} | ${item.labTime}`:String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const ls=vals.map((v,i)=>wrap(v,advW[i+1]-7,5.3,i===0));return {item,ls,h:Math.max(14,5+Math.min(2,Math.max(...ls.map(a=>a.length)))*6.3)};});
+  const advRows=fees.selected.map(item=>{const vals=[item.labCourseCode?`${item.courseCode} + ${item.labCourseCode}`:String(item.courseCode||''),item.labCourseCode?`${item.section} / ${item.labSection} (lab)`:String(item.section||''),item.labCourseCode?`${item.faculty} / ${item.labFaculty}`:String(item.faculty||''),String(item.credits),String(item.time||''),item.labCourseCode?`${item.room} / ${item.labRoom}`:String(item.room||''),money(item.tuition)];const ls=vals.map((v,i)=>i===4&&item.labCourseCode?[...wrap(item.time,advW[i+1]-7,5.3),...wrap(item.labTime,advW[i+1]-7,5.3)]:wrap(v,advW[i+1]-7,5.3,i===0));return {item,ls,h:Math.max(14,5+Math.min(2,Math.max(...ls.map(a=>a.length)))*6.3)};});
   newPage();
   sectionTitle('Pre-Advising Plan',`${plans.length} planned course${plans.length===1?'':'s'}`);header(['SL.','COURSE','CR.','TYPE'],pw);
   if(planRows.length){planRows.forEach((r,i)=>{rect(M,Y,CW,r.h,i%2?C.lighter:C.white);let x=M;cell([String(i+1)],x,pw[0],r.h,5.5,C.navy,true);x+=pw[0];cell(r.lines,x,pw[1],r.h,6.5,C.ink,false,true);x+=pw[1];cell([String(r.c.credits)],x,pw[2],r.h,5.5,C.navy,true);x+=pw[2];cell([checkedIds.has(r.c.id)?'RETAKE':'NEW'],x,pw[3],r.h,5.2,C.green,true);let sx=M;pw.slice(0,-1).forEach(w=>{sx+=w;stroke(sx,Y,sx,Y+r.h);});stroke(M,Y+r.h,W-M,Y+r.h);Y+=r.h;});}else{rect(M,Y,CW,15,C.lighter);label('No courses added to pre-advising.',M+5,Y+10,5.8,C.muted);Y+=15;}
