@@ -3740,7 +3740,7 @@ function exportAdvisingTablesJpeg() {
   const drawWidth=canvas.width*fitScale;
   const drawHeight=canvas.height*fitScale;
   const drawX=(pageCanvas.width-drawWidth)/2;
-  const drawY=Math.max(pagePadding,(pageCanvas.height-drawHeight)/2);
+  const drawY=pagePadding; // Keep advising content aligned near the top of the A4 page.
   pageCtx.drawImage(canvas,drawX,drawY,drawWidth,drawHeight);
   pageCtx.strokeStyle=C.line;
   pageCtx.lineWidth=2;
