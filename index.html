@@ -1354,6 +1354,18 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .suggested-table .suggested-add-button{background:#198455}
   .suggested-table .suggested-add-button:hover{background:#106d44}
   .suggested-table .suggested-add-button:disabled{background:#a6b7ad;color:#fff;opacity:1;cursor:not-allowed;box-shadow:none}
+  /* Planned suggestions stay visible and use the same yellow/red state as Course Map. */
+  .suggested-table tbody tr.is-planned td{background:#fff0b4!important;color:#231f11!important}
+  .suggested-table tbody tr.is-planned td.suggested-course,
+  .suggested-table tbody tr.is-planned td.suggested-credit,
+  .suggested-table tbody tr.is-planned td.suggested-prereq{color:#272114!important}
+  .suggested-table .suggested-add-button.is-planned-action{background:#cc4147!important;color:#fff!important;font-size:23px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.11)}
+  .suggested-table .suggested-add-button.is-planned-action:hover{background:#a6252d!important}
+  [data-theme="dark"] .suggested-table tbody tr.is-planned td{background:#f6d98e!important;color:#201b13!important}
+  [data-theme="dark"] .suggested-table tbody tr.is-planned td.suggested-course,
+  [data-theme="dark"] .suggested-table tbody tr.is-planned td.suggested-credit,
+  [data-theme="dark"] .suggested-table tbody tr.is-planned td.suggested-prereq{color:#231c10!important}
+  [data-theme="dark"] .suggested-table .suggested-add-button.is-planned-action{background:#cc4147!important;color:#fff!important}
   [data-theme="dark"] .suggested-courses-heading h3{color:#e4f6ea}
   [data-theme="dark"] .suggested-table td.suggested-course,[data-theme="dark"] .suggested-table td.suggested-credit,[data-theme="dark"] .suggested-table td.suggested-prereq{color:var(--course-dark,#e8eef5)}
   [data-theme="dark"] .suggested-credit-summary{background:#1f3e30;color:#9ef4c3;border-color:#3d7557}
@@ -1484,7 +1496,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   <div class="suggested-courses-heading">
     <div>
       <h3 id="suggestedCoursesTitle">Suggested Courses</h3>
-      <p>Eligible courses are listed in Course Map order, up to 14 suggested credits. Add buttons are disabled when your Pre-Advising plan has no room.</p>
+      <p>Eligible courses are listed in Course Map order, up to 14 suggested credits. Planned courses stay visible in yellow with a red ×; other Add buttons disable when your plan has no room.</p>
     </div>
     <span class="suggested-credit-summary" id="suggestedCreditSummary">0 / 14 credits suggested</span>
   </div>
@@ -2239,22 +2251,48 @@ function saveBusPreference(){
   queueAutoSave();
 }
 
+function suggestedPrerequisiteText(course){
+  const prerequisite=String(course?.prerequisite??'').trim();
+  if(prerequisite)return prerequisite;
+  // Elective catalogs in this file provide course codes/titles but no prerequisite
+  // metadata. Be explicit rather than implying that a prerequisite is known.
+  if(isMajorElective(course))return 'Not listed in elective catalog';
+  if(isOpenElect(course))return 'Not listed in Open Elect catalog';
+  return 'None';
+}
+
 function suggestedCourseCandidates(){
-  // The recommendation list has its own 14-credit cap. It must not disappear
-  // when the separate Pre-Advising plan is already full.
+  // Keep every non-completed course already in Pre-Advising visible. Reserve its
+  // credits first, then fill the remaining suggestion capacity in Course Map order.
   const suggestionLimit=STANDARD_PLAN_CREDIT_LIMIT;
+  const plannedIds=new Set(preAdvisedIds);
+  const plannedSuggestionCredits=Math.round(
+    COURSES.reduce((sum,course)=>
+      sum+(!checkedIds.has(course.id)&&plannedIds.has(course.id)?(Number(course.credits)||0):0),0
+    )*10
+  )/10;
+  const unplannedSuggestionLimit=Math.max(0,Math.round((suggestionLimit-plannedSuggestionCredits)*10)/10);
   const courses=[];
-  let credits=0;
+  let unplannedCredits=0;
+
   for(const course of COURSES){
-    if(checkedIds.has(course.id)||preAdvisedIds.includes(course.id))continue;
-    if(getMissingRequirements(course).length)continue;
+    if(checkedIds.has(course.id))continue;
+    const isPlanned=plannedIds.has(course.id);
+    if(!isPlanned&&getMissingRequirements(course).length)continue;
+
     const courseCredits=Math.max(0,Number(course.credits)||0);
-    // Keep the Course Map order while skipping any course that would push the
-    // recommendation total over 14 credits.
-    if(credits+courseCredits>suggestionLimit+1e-8)continue;
+    if(isPlanned){
+      courses.push(course);
+      continue;
+    }
+    // Reserve the planned-course credits so all planned rows remain visible,
+    // while the complete table never exceeds 14 suggested credits.
+    if(unplannedCredits+courseCredits>unplannedSuggestionLimit+1e-8)continue;
     courses.push(course);
-    credits=Math.round((credits+courseCredits)*10)/10;
+    unplannedCredits=Math.round((unplannedCredits+courseCredits)*10)/10;
   }
+
+  const credits=Math.round((plannedSuggestionCredits+unplannedCredits)*10)/10;
   const planAvailable=Math.max(0,Math.round((planCreditLimit()-plannedCreditTotal())*10)/10);
   return {courses,credits,available:planAvailable,limit:suggestionLimit};
 }
@@ -2271,17 +2309,20 @@ function renderSuggestedCourses(){
   }
   body.innerHTML=courses.map(course=>{
     const name=displayCourseName(course);
-    const prerequisite=String(course.prerequisite||'').trim()||'—';
+    const prerequisite=suggestedPrerequisiteText(course);
     const courseCredits=Math.max(0,Number(course.credits)||0);
-    const canAdd=courseCredits<=available+1e-8;
-    const actionLabel=canAdd
-      ?`Add ${name.replace(/\s+/g,' ')} to pre-advising`
-      :`Cannot add ${name.replace(/\s+/g,' ')} yet — ${n(available)} pre-advising credits available`;
-    return `<tr data-id="${esc(course.id)}">
+    const isPlanned=preAdvisedIds.includes(course.id);
+    const canAdd=isPlanned||courseCredits<=available+1e-8;
+    const actionLabel=isPlanned
+      ?`Remove ${name.replace(/\s+/g,' ')} from pre-advising`
+      :canAdd
+        ?`Add ${name.replace(/\s+/g,' ')} to pre-advising`
+        :`Cannot add ${name.replace(/\s+/g,' ')} yet — ${n(available)} pre-advising credits available`;
+    return `<tr data-id="${esc(course.id)}"${isPlanned?' class="is-planned"':''}>
       <td class="suggested-course" style="${colorVars(course.courseColor)}">${esc(name)}</td>
       <td class="suggested-credit">${n(course.credits)}</td>
       <td class="suggested-prereq" style="${colorVars(course.prereqColor)}">${esc(prerequisite)}</td>
-      <td class="suggested-add"><button type="button" class="circle-action add-course suggested-add-button" data-id="${esc(course.id)}" aria-label="${esc(actionLabel)}" title="${esc(actionLabel)}" ${canAdd?'':'disabled'}>+</button></td>
+      <td class="suggested-add"><button type="button" class="circle-action add-course suggested-add-button${isPlanned?' is-planned-action':''}" data-id="${esc(course.id)}" aria-label="${esc(actionLabel)}" title="${esc(actionLabel)}" ${!canAdd?'disabled':''}>${isPlanned?'×':'+'}</button></td>
     </tr>`;
   }).join('');
 }
@@ -3082,7 +3123,10 @@ byId('courseRows').addEventListener('click',event=>{
 });
 byId('suggestedCourseRows').addEventListener('click',event=>{
   const button=event.target.closest('button.suggested-add-button');
-  if(button && !button.disabled)addPreAdvisingCourse(button.dataset.id);
+  if(!button||button.disabled)return;
+  const id=button.dataset.id;
+  if(preAdvisedIds.includes(id))removePreAdvisingCourse(id);
+  else addPreAdvisingCourse(id);
 });
 // Capture selection clicks at document level so nested-table clicks still work
 // even if another table/container handler changes or stops bubbling.
@@ -3247,9 +3291,10 @@ function buildCourseMapExportLayout(){
       const suggestionLead=suggestionSize+1.0,suggestionReqLead=suggestionReqSize+.9;
       const suggestedRows=suggestionCourses.length?suggestionCourses.map(course=>{
         const nameLines=wrap(displayCourseName(course),suggestedWidths[0]-10,suggestionSize);
-        const reqLines=wrap(String(course.prerequisite||'—'),suggestedWidths[2]-10,suggestionReqSize);
+        const reqLines=wrap(suggestedPrerequisiteText(course),suggestedWidths[2]-10,suggestionReqSize);
+        const planned=preAdvisedIds.includes(course.id);
         const height=Math.max(8,1.6+Math.max(nameLines.length*suggestionLead,reqLines.length*suggestionReqLead));
-        return {course,nameLines,reqLines,height};
+        return {course,nameLines,reqLines,height,planned};
       }):[{empty:true,height:11}];
       const suggestedRowsHeight=suggestedRows.reduce((sum,row)=>sum+row.height,0);
       const suggestedBlockHeight=15+16+suggestedRowsHeight;
@@ -3414,9 +3459,9 @@ function exportCourseMapPdf(){
   }else{
     L.suggestedRows.forEach((row,index)=>{
       const course=row.course,top=y,height=row.height;
-      rect(M,top,CW,height,index%2?C.lighter:C.white);
+      rect(M,top,CW,height,row.planned?C.lightAmber:(index%2?C.lighter:C.white));
       let x=M;
-      const color=courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink;
+      const color=row.planned?C.ink:(courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink);
       drawCell(row.nameLines,x,L.suggestedWidths[0],top,height,L.suggestionSize,color,false,true,L.suggestionLead);
       x+=L.suggestedWidths[0];
       label(n(course.credits),x+L.suggestedWidths[1]/2,top+height/2+1.8,5.5,C.ink,false,'center');
@@ -3424,9 +3469,9 @@ function exportCourseMapPdf(){
       drawCell(row.reqLines,x,L.suggestedWidths[2],top,height,L.suggestionReqSize,C.muted,false,true,L.suggestionReqLead);
       x+=L.suggestedWidths[2];
       const cx=x+L.suggestedWidths[3]/2,cy=top+height/2;
-      const canAdd=Number(course.credits)<=L.suggestionState.available+1e-8;
-      circle(cx,cy,3.1,canAdd?C.green:'#87958D');
-      label('+',cx,cy+1.8,5.4,C.white,true,'center');
+      const canAdd=row.planned||Number(course.credits)<=L.suggestionState.available+1e-8;
+      circle(cx,cy,3.1,row.planned?C.burgundy:(canAdd?C.green:'#87958D'));
+      label(row.planned?'x':'+',cx,cy+1.8,5.4,C.white,true,'center');
       let vx=M;L.suggestedWidths.slice(0,-1).forEach(width=>{vx+=width;stroke(vx,top,vx,top+height,C.line,.32);});
       stroke(M,top+height,M+CW,top+height,C.line,.34);
       y+=height;
@@ -3582,9 +3627,9 @@ function exportCourseMapJpeg(){
   }else{
     L.suggestedRows.forEach((row,index)=>{
       const course=row.course,top=y,height=row.height;
-      rect(M,top,CW,height,index%2?C.lighter:C.white);
+      rect(M,top,CW,height,row.planned?C.lightAmber:(index%2?C.lighter:C.white));
       let x=M;
-      const color=courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink;
+      const color=row.planned?C.ink:(courseColorMap[String(course.courseColor||'').toUpperCase()]||C.ink);
       drawCell(row.nameLines,x,L.suggestedWidths[0],top,height,L.suggestionSize,color,false,true,L.suggestionLead);
       x+=L.suggestedWidths[0];
       text(n(course.credits),x+L.suggestedWidths[1]/2,top+height/2+1.8,5.5,C.ink,false,'center');
@@ -3592,8 +3637,9 @@ function exportCourseMapJpeg(){
       drawCell(row.reqLines,x,L.suggestedWidths[2],top,height,L.suggestionReqSize,C.muted,false,true,L.suggestionReqLead);
       x+=L.suggestedWidths[2];
       const cx=x+L.suggestedWidths[3]/2,cy=top+height/2;
-      const canAdd=Number(course.credits)<=L.suggestionState.available+1e-8;
-      circle(cx,cy,3.1,canAdd?C.green:'#87958D');text('+',cx,cy+1.8,5.4,C.white,true,'center');
+      const canAdd=row.planned||Number(course.credits)<=L.suggestionState.available+1e-8;
+      circle(cx,cy,3.1,row.planned?C.burgundy:(canAdd?C.green:'#87958D'));
+      text(row.planned?'x':'+',cx,cy+1.8,5.4,C.white,true,'center');
       let vx=M;L.suggestedWidths.slice(0,-1).forEach(width=>{vx+=width;line(vx,top,vx,top+height,C.line,.32);});
       line(M,top+height,M+CW,top+height,C.line,.34);
       y+=height;
