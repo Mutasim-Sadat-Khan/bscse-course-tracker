@@ -1435,8 +1435,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-gridline.is-period-boundary{width:2px;background:#32a96e;opacity:.95;z-index:2;}
   .course-timeline-event{position:absolute;z-index:3;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
   .course-timeline-event:hover{filter:brightness(1.07);z-index:3;}
-  .course-timeline-empty,.course-timeline-note{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.5;}
-  .course-timeline-empty[hidden],.course-timeline-note[hidden]{display:none;}
+  .course-timeline-empty{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.5;}
+  .course-timeline-empty[hidden]{display:none;}
   [data-theme="dark"] .course-timeline-scroll{background:#142230;border-color:#405364;}
   [data-theme="dark"] .course-timeline-range{background:#1d3c2d;border-color:#356b51;color:#a9f1c5;}
   [data-theme="dark"] .course-timeline-day-label{color:#e8eff8;}
@@ -1618,8 +1618,6 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
       <div class="course-timeline-grid" id="courseTimelineGrid"></div>
     </div>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
-    <p class="course-timeline-note" id="courseTimelineNote" hidden>Some selected sections have an unsupported or unavailable time and are not shown on the timeline.</p>
-    <p class="course-timeline-bus-note">Yellow bars show the trip from your selected pickup stop to approximate arrival at NSU. The return gradient starts at the scheduled NSU departure and fades over one hour as a visual guide only; the supplied PDF does not list the return arrival time at your pickup stop. Friday is omitted because it is not included in the current bus calculator's day mapping.</p>
   </div>
 </section>
 
@@ -2187,7 +2185,6 @@ function formatCourseTimelineClock(minutes,includeMinutes=true){
 function renderCourseTimeline(){
   const grid=byId('courseTimelineGrid');
   const empty=byId('courseTimelineEmpty');
-  const note=byId('courseTimelineNote');
   const range=byId('courseTimelineRange');
   if(!grid)return;
 
@@ -2220,13 +2217,15 @@ function renderCourseTimeline(){
     const boundary=periodBoundaries.includes(minute);
     return `<span class="course-timeline-gridline${boundary?' is-period-boundary':''}" style="left:${position(minute)}%" aria-hidden="true"></span>`;
   }).join('');
+  // Keep the period-boundary green markers out of the hour-label header.
+  // Neutral hour gridlines remain in the header for alignment.
+  const axisGridlines=ticks.map(minute=>`<span class="course-timeline-gridline" style="left:${position(minute)}%" aria-hidden="true"></span>`).join('');
   const axis=ticks.map((minute,index)=>{
     const state=index===0?' is-first':index===ticks.length-1?' is-last':'';
     return `<span class="course-timeline-hour${state}" style="left:${position(minute)}%" aria-hidden="true">${esc(formatCourseTimelineClock(minute,false))}</span>`;
   }).join('');
 
   const byDay=new Map(COURSE_TIMELINE_DAYS.map(([code])=>[code,[]]));
-  let unsupported=false;
   for(const item of advisingSelections){
     const sessions=[
       {time:item.time,code:item.courseCode,section:item.section,room:item.room},
@@ -2234,7 +2233,7 @@ function renderCourseTimeline(){
     ];
     for(const session of sessions){
       const parsed=parseOfferedSchedule(session.time);
-      if(!parsed){unsupported=true;continue;}
+      if(!parsed)continue;
       for(const dayCode of parsed.days){
         if(!byDay.has(dayCode))continue;
         byDay.get(dayCode).push({
@@ -2298,9 +2297,8 @@ function renderCourseTimeline(){
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${gridlines}${axis}</div></div>${rows}`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}`;
   if(empty)empty.hidden=advisingSelections.length>0;
-  if(note)note.hidden=!unsupported;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
 function selectOfferedSection(code,section){
@@ -5110,12 +5108,10 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   .course-timeline-return-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(90deg,#bd8000 0%,rgba(189,128,0,.78) 48%,rgba(189,128,0,0) 100%);border:0;box-shadow:none;}
   .course-timeline-bus-event,.course-timeline-bus-return{position:absolute;z-index:3;display:flex;align-items:center;justify-content:flex-start;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:6px;font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;cursor:default;}
   .course-timeline-bus-event{background:#c18a08;color:#fff;border-color:rgba(255,255,255,.22);box-shadow:0 2px 6px rgba(88,62,0,.22);}
-  .course-timeline-bus-return{background:linear-gradient(90deg,#bd8000 0%,rgba(189,128,0,.88) 22%,rgba(189,128,0,.55) 56%,rgba(189,128,0,.20) 82%,rgba(189,128,0,0) 100%);border:0;border-left:2px solid #e4b53f;border-radius:0 6px 6px 0;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65);box-shadow:none;}
+  .course-timeline-bus-return{background:linear-gradient(90deg,#bd8000 0%,rgba(189,128,0,.88) 22%,rgba(189,128,0,.55) 56%,rgba(189,128,0,.20) 82%,rgba(189,128,0,0) 100%);border:0;border-radius:6px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65);box-shadow:none;}
   .course-timeline-bus-event:hover,.course-timeline-bus-return:hover{filter:brightness(1.05);z-index:4;}
-  .course-timeline-bus-note{margin:8px 2px 0;color:var(--muted);font-size:11px;line-height:1.5;}
   [data-theme="dark"] .course-timeline-bus-event{background:#c9940d;border-color:rgba(255,255,255,.2);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28);}
-  [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#c58b08 0%,rgba(197,139,8,.88) 22%,rgba(197,139,8,.55) 56%,rgba(197,139,8,.20) 82%,rgba(197,139,8,0) 100%);border:0;border-left:2px solid #e8bf52;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:none;}
-  @media(max-width:650px){.course-timeline-bus-note{font-size:10px;}}
+  [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#c58b08 0%,rgba(197,139,8,.88) 22%,rgba(197,139,8,.55) 56%,rgba(197,139,8,.20) 82%,rgba(197,139,8,0) 100%);border:0;border-radius:6px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:none;}
 </style>
 
 </body>
