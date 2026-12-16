@@ -1467,7 +1467,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 
 
 <style id="course-timeline-tooltip-styles">
-  /* Clean rounded-rectangle tooltip with structured, easy-to-scan details. */
+  /* Rounded callout tooltip. Its pointer remains attached to the hovered item. */
   .course-timeline-tooltip{
     --tooltip-surface:#f8fbff;
     --tooltip-ink:#172b3a;
@@ -1497,6 +1497,78 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     visibility:hidden;
     transform:translateY(6px) scale(.985);
     transition:opacity .16s ease,transform .16s ease,visibility .16s ease;
+  }
+  .course-timeline-tooltip::before,
+  .course-timeline-tooltip::after{
+    content:"";
+    position:absolute;
+    width:0;
+    height:0;
+    pointer-events:none;
+  }
+  /* Down-facing pointer when the tooltip is above the selected item. */
+  .course-timeline-tooltip::before{
+    left:var(--tooltip-arrow-x,50%);
+    bottom:-11px;
+    transform:translateX(-50%);
+    border-left:10px solid transparent;
+    border-right:10px solid transparent;
+    border-top:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip::after{
+    left:var(--tooltip-arrow-x,50%);
+    bottom:-9px;
+    transform:translateX(-50%);
+    border-left:9px solid transparent;
+    border-right:9px solid transparent;
+    border-top:10px solid var(--tooltip-surface);
+  }
+  /* Up-facing pointer when the tooltip has to sit below the selected item. */
+  .course-timeline-tooltip.is-below::before{
+    top:-11px;
+    bottom:auto;
+    border-top:0;
+    border-bottom:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip.is-below::after{
+    top:-9px;
+    bottom:auto;
+    border-top:0;
+    border-bottom:10px solid var(--tooltip-surface);
+  }
+  /* When the playhead would pass through the card, move the card to one side.
+     The pointer sits on the nearest lower/upper corner and points back to the item. */
+  .course-timeline-tooltip.is-offset-right:not(.is-below)::before{
+    left:0;bottom:-11px;transform:none;
+    border-left:0;border-right:11px solid transparent;border-top:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip.is-offset-right:not(.is-below)::after{
+    left:1px;bottom:-9px;transform:none;
+    border-left:0;border-right:9px solid transparent;border-top:10px solid var(--tooltip-surface);
+  }
+  .course-timeline-tooltip.is-offset-left:not(.is-below)::before{
+    left:auto;right:0;bottom:-11px;transform:none;
+    border-right:0;border-left:11px solid transparent;border-top:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip.is-offset-left:not(.is-below)::after{
+    left:auto;right:1px;bottom:-9px;transform:none;
+    border-right:0;border-left:9px solid transparent;border-top:10px solid var(--tooltip-surface);
+  }
+  .course-timeline-tooltip.is-offset-right.is-below::before{
+    left:0;right:auto;top:-11px;bottom:auto;transform:none;
+    border-left:0;border-right:11px solid transparent;border-top:0;border-bottom:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip.is-offset-right.is-below::after{
+    left:1px;right:auto;top:-9px;bottom:auto;transform:none;
+    border-left:0;border-right:9px solid transparent;border-top:0;border-bottom:10px solid var(--tooltip-surface);
+  }
+  .course-timeline-tooltip.is-offset-left.is-below::before{
+    left:auto;right:0;top:-11px;bottom:auto;transform:none;
+    border-right:0;border-left:11px solid transparent;border-top:0;border-bottom:11px solid var(--tooltip-border);
+  }
+  .course-timeline-tooltip.is-offset-left.is-below::after{
+    left:auto;right:1px;top:-9px;bottom:auto;transform:none;
+    border-right:0;border-left:9px solid transparent;border-top:0;border-bottom:10px solid var(--tooltip-surface);
   }
   .course-timeline-tooltip-title{
     display:block;
@@ -5589,6 +5661,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 
   let activeTarget=null;
   let positionFrame=0;
+  let activeTouchPointerId=null;
 
   function findTarget(node){
     return node instanceof Element?node.closest(selector):null;
@@ -5598,28 +5671,68 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     positionFrame=0;
     if(!activeTarget)return;
     if(!activeTarget.isConnected){hideTooltip();return;}
+
     const rect=activeTarget.getBoundingClientRect();
-    const tip=tooltip.getBoundingClientRect();
     const margin=12;
+    const gap=12;
     const viewportWidth=document.documentElement.clientWidth;
     const viewportHeight=document.documentElement.clientHeight;
+
+    // Start centered over the hovered course/bus marker.
+    tooltip.style.maxWidth='';
+    tooltip.style.minWidth='';
+    let tip=tooltip.getBoundingClientRect();
     const center=rect.left+rect.width/2;
-    const left=Math.max(margin,Math.min(center-tip.width/2,viewportWidth-tip.width-margin));
-    let top=rect.top-tip.height-12;
+    let left=Math.max(margin,Math.min(center-tip.width/2,viewportWidth-tip.width-margin));
+    let offsetSide='';
+
+    // Keep the yellow playhead visible: if it would pass behind the popup,
+    // move the popup to the roomier side and attach its pointer to that side.
+    const playhead=timelineGrid?.querySelector('.course-timeline-playhead:not([hidden])');
+    if(playhead){
+      const playheadRect=playhead.getBoundingClientRect();
+      const playheadX=playheadRect.left+playheadRect.width/2;
+      const crossesCard=playheadX>left+3&&playheadX<left+tip.width-3;
+      if(crossesCard){
+        const leftSpace=playheadX-margin-gap;
+        const rightSpace=viewportWidth-margin-playheadX-gap;
+        const side=rightSpace>=leftSpace?'right':'left';
+        const available=Math.max(0,side==='right'?rightSpace:leftSpace);
+        if(available>=150){
+          const maxWidth=Math.min(340,available);
+          tooltip.style.maxWidth=`${maxWidth}px`;
+          tooltip.style.minWidth=`${Math.min(220,maxWidth)}px`;
+          tip=tooltip.getBoundingClientRect();
+          if(side==='right'){
+            left=Math.min(viewportWidth-tip.width-margin,playheadX+gap);
+            offsetSide='right';
+          }else{
+            left=Math.max(margin,playheadX-gap-tip.width);
+            offsetSide='left';
+          }
+        }
+      }
+    }
+
+    left=Math.max(margin,Math.min(left,viewportWidth-tip.width-margin));
+    let top=rect.top-tip.height-gap;
     let below=false;
     if(top<margin){
-      top=rect.bottom+12;
+      top=rect.bottom+gap;
       below=true;
     }
     if(top+tip.height>viewportHeight-margin){
-      if(rect.top-tip.height-12>=margin){
-        top=rect.top-tip.height-12;
+      if(rect.top-tip.height-gap>=margin){
+        top=rect.top-tip.height-gap;
         below=false;
       }else{
         top=Math.max(margin,viewportHeight-tip.height-margin);
       }
     }
+
     tooltip.classList.toggle('is-below',below);
+    tooltip.classList.toggle('is-offset-right',offsetSide==='right');
+    tooltip.classList.toggle('is-offset-left',offsetSide==='left');
     const arrowX=Math.max(16,Math.min(tip.width-16,center-left));
     tooltip.style.setProperty('--tooltip-arrow-x',`${arrowX}px`);
     tooltip.style.left=`${left}px`;
@@ -5660,17 +5773,20 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     if(target&&target!==activeTarget)return;
     if(activeTarget)activeTarget.removeAttribute('aria-describedby');
     activeTarget=null;
-    tooltip.classList.remove('is-visible','is-below');
+    tooltip.classList.remove('is-visible','is-below','is-offset-left','is-offset-right');
+    tooltip.style.maxWidth='';
+    tooltip.style.minWidth='';
     tooltip.setAttribute('aria-hidden','true');
   }
 
-  // Video-editor-style playhead: tracks the pointer and magnetically snaps
-  // to the start/end of nearby course and bus events.
+  // Video-editor-style playhead. Mouse/pen hover tracks continuously; on
+  // phones and tablets, a tap places it and a touch-drag moves it where the
+  // browser permits, while native horizontal scrolling remains available.
   const timelineGrid=document.getElementById('courseTimelineGrid');
-  const snapDistance=12;
   function hidePlayhead(){
     const playhead=timelineGrid?.querySelector('.course-timeline-playhead');
     if(playhead)playhead.hidden=true;
+    if(activeTarget)schedulePosition();
   }
   function formatPlayheadTime(minutes){
     const minute=Math.max(0,Math.round(minutes));
@@ -5681,9 +5797,13 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   }
   function updatePlayhead(event){
     if(!timelineGrid)return;
-    if(event.pointerType==='touch'){hidePlayhead();return;}
+    const isTouch=event.pointerType==='touch';
+    if(isTouch&&activeTouchPointerId!==event.pointerId)return;
     const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
-    if(!track||!timelineGrid.contains(track)){hidePlayhead();return;}
+    if(!track||!timelineGrid.contains(track)){
+      if(!isTouch)hidePlayhead();
+      return;
+    }
     const playhead=timelineGrid.querySelector('.course-timeline-playhead');
     const label=playhead?.querySelector('.course-timeline-playhead-label');
     if(!playhead||!label){hidePlayhead();return;}
@@ -5695,15 +5815,16 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 
     let pointerX=event.clientX;
     let snappedMinute=null;
+    const snapDistance=isTouch?20:12;
     let nearestDistance=snapDistance+0.01;
     const markers=timelineGrid.querySelectorAll('.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return');
     markers.forEach(marker=>{
-      const rect=marker.getBoundingClientRect();
+      const markerRect=marker.getBoundingClientRect();
       const startMinute=Number(marker.dataset.startMinute);
       const endMinute=Number(marker.dataset.endMinute);
       const edges=[];
-      if(Number.isFinite(startMinute))edges.push({x:rect.left,minute:startMinute});
-      if(Number.isFinite(endMinute))edges.push({x:rect.right,minute:endMinute});
+      if(Number.isFinite(startMinute))edges.push({x:markerRect.left,minute:startMinute});
+      if(Number.isFinite(endMinute))edges.push({x:markerRect.right,minute:endMinute});
       edges.forEach(edge=>{
         const distance=Math.abs(event.clientX-edge.x);
         if(distance<nearestDistance){
@@ -5731,14 +5852,49 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     label.textContent=formatPlayheadTime(minute);
     playhead.classList.toggle('is-snapped',snappedMinute!==null);
     playhead.hidden=false;
+    schedulePosition();
   }
 
   if(timelineGrid){
-    timelineGrid.addEventListener('pointermove',updatePlayhead,{passive:true});
-    timelineGrid.addEventListener('pointerleave',hidePlayhead,{passive:true});
+    timelineGrid.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch'&&activeTouchPointerId!==event.pointerId)return;
+      updatePlayhead(event);
+    },{passive:true});
+    timelineGrid.addEventListener('pointerdown',event=>{
+      if(event.pointerType!=='touch')return;
+      const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
+      if(!track||!timelineGrid.contains(track)){
+        activeTouchPointerId=null;
+        hidePlayhead();
+        hideTooltip();
+        return;
+      }
+      activeTouchPointerId=event.pointerId;
+      updatePlayhead(event);
+      const target=findTarget(event.target);
+      if(target)showTooltip(target);
+      else hideTooltip();
+    },{passive:true});
+    timelineGrid.addEventListener('pointerup',event=>{
+      if(event.pointerType==='touch'&&activeTouchPointerId===event.pointerId)activeTouchPointerId=null;
+    },{passive:true});
+    timelineGrid.addEventListener('pointercancel',event=>{
+      if(event.pointerType==='touch'&&activeTouchPointerId===event.pointerId)activeTouchPointerId=null;
+    },{passive:true});
+    timelineGrid.addEventListener('pointerleave',event=>{
+      if(event.pointerType!=='touch')hidePlayhead();
+    },{passive:true});
   }
-  window.addEventListener('blur',hidePlayhead);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePlayhead();});
+  // A tap outside the timeline dismisses the mobile playhead and callout.
+  document.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch'&&timelineGrid&&!timelineGrid.contains(event.target)){
+      activeTouchPointerId=null;
+      hidePlayhead();
+      hideTooltip();
+    }
+  },{passive:true});
+  window.addEventListener('blur',()=>{activeTouchPointerId=null;hidePlayhead();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){activeTouchPointerId=null;hidePlayhead();}});
 
   document.addEventListener('pointerover',event=>{
     if(event.pointerType==='touch')return;
