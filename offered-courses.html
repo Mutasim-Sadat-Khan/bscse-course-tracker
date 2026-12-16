@@ -79,7 +79,7 @@ let favouriteKeys=readFavouriteKeys();
 function favouriteKey(course,section){return `${normalizeCourseCode(course)}::${String(section??'').trim()}`;}
 function linkedFavouriteCodes(course){const code=normalizeCourseCode(course),paired=joinedCoursePairLookup.get(code);return paired?[code,paired]:[code];}
 function isFavourite(course,section){return linkedFavouriteCodes(course).some(code=>favouriteKeys.has(favouriteKey(code,section)));}
-function toggleFavourite(course,section){const keys=linkedFavouriteCodes(course).map(code=>favouriteKey(code,section));const wasFavourite=keys.some(key=>favouriteKeys.has(key));keys.forEach(key=>wasFavourite?favouriteKeys.delete(key):favouriteKeys.add(key));try{localStorage.setItem(FAVOURITE_SECTIONS_STORAGE_KEY,JSON.stringify([...favouriteKeys]));}catch(error){console.warn('Could not save favourite sections',error);}return !wasFavourite;}
+function toggleFavourite(course,section){const keys=linkedFavouriteCodes(course).map(code=>favouriteKey(code,section));const wasFavourite=keys.some(key=>favouriteKeys.has(key));keys.forEach(key=>wasFavourite?favouriteKeys.delete(key):favouriteKeys.add(key));try{localStorage.setItem(FAVOURITE_SECTIONS_STORAGE_KEY,JSON.stringify([...favouriteKeys]));}catch(error){console.warn('Could not save favourite sections',error);}window.NSUFavouritesCloud?.changed?.();return !wasFavourite;}
 function favouriteButton(row){const code=normalizeCourseCode(row.Course),section=String(row.Section??'').trim(),favourite=isFavourite(code,section),linked=linkedFavouriteCodes(code),pairedText=linked.length>1?` and ${linked[1]} lab section ${section}`:'',label=`${favourite?'Remove':'Add'} ${code} section ${section}${pairedText} ${favourite?'from':'to'} favourites`;return `<button type="button" class="section-favourite-toggle${favourite?' is-favourite':''}" data-favourite-toggle="1" data-favourite-course="${escapeHTML(code)}" data-favourite-section="${escapeHTML(section)}" aria-label="${escapeHTML(label)}" aria-pressed="${favourite}" title="${escapeHTML(label)}"><span aria-hidden="true">${favourite?'♥':'♡'}</span></button>`;}
 let filtered=courses, page=1, sortKey='#', sortDir=1;
 const $=id=>document.getElementById(id);
@@ -105,6 +105,7 @@ function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 $('tableHead').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;const key=b.dataset.sort;if(sortKey===key)sortDir*=-1;else{sortKey=key;sortDir=1;}page=1;render();});
 $('courseRows').addEventListener('click',e=>{const b=e.target.closest('button[data-favourite-toggle]');if(!b)return;e.preventDefault();e.stopPropagation();toggleFavourite(b.dataset.favouriteCourse,b.dataset.favouriteSection);render();});
 window.addEventListener('storage',e=>{if(e.key!==FAVOURITE_SECTIONS_STORAGE_KEY)return;favouriteKeys=readFavouriteKeys();render();});
+window.addEventListener('nsu:favourites-updated',()=>{favouriteKeys=readFavouriteKeys();render();});
 $('pageButtons').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b||b.disabled)return;page=Number(b.dataset.page);render();});
 $('searchInput').addEventListener('input',()=>{page=1;render();});$('pageSize').addEventListener('change',()=>{page=1;render();});
 function applyTheme(mode){const theme=mode==='dark'?'dark':'light';document.documentElement.dataset.theme=theme;$('themeIcon').textContent=theme==='dark'?'☀':'☾';$('themeLabel').textContent=theme==='dark'?'Light mode':'Dark mode';$('themeToggle').setAttribute('aria-pressed',String(theme==='dark'));document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#111c27':'#f5f8fc';}
@@ -112,5 +113,76 @@ function savedTheme(){try{const direct=localStorage.getItem('nsu-course-tracker-
 applyTheme(savedTheme());$('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem('nsu-course-tracker-theme',next);}catch(_){}});
 render();
 </script>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
+import { getFirestore, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+
+const firebaseConfig={
+  apiKey:'AIzaSyAetYk62f9izgvQkjzP7KYCbwWSs_J6mNA',
+  authDomain:'bscse-course-tracker.firebaseapp.com',
+  projectId:'bscse-course-tracker',
+  storageBucket:'bscse-course-tracker.firebasestorage.app',
+  messagingSenderId:'1005153261159',
+  appId:'1:1005153261159:web:3945758af0b0aea8f366c2'
+};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app),db=getFirestore(app);
+const STORAGE_KEY='nsu-course-tracker-favourite-sections-v1';
+const BASE_KEY=uid=>'nsu-course-tracker-favourites-cloud-base-v1-'+uid;
+const sync={user:null,ready:false,base:new Set(),pending:false,writing:false,timer:null,unsubscribe:null,session:0};
+const normalize=value=>new Set((Array.isArray(value)?value:[]).map(item=>String(item).trim()).filter(Boolean));
+const readLocal=()=>{try{return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'));}catch(_){return new Set();}};
+const same=(a,b)=>a.size===b.size&&[...a].every(key=>b.has(key));
+function mergeDelta(base,local,remote){const out=new Set(remote);for(const key of new Set([...base,...local])){const was=base.has(key),now=local.has(key);if(was===now)continue;if(now)out.add(key);else out.delete(key);}return out;}
+function readBase(uid){try{return normalize(JSON.parse(localStorage.getItem(BASE_KEY(uid))||'[]'));}catch(_){return new Set();}}
+function rememberBase(uid,keys){try{localStorage.setItem(BASE_KEY(uid),JSON.stringify([...keys]));}catch(error){console.warn('Could not save favourite sync baseline',error);}}
+function applyLocal(keys){const current=readLocal();if(same(current,keys))return;try{localStorage.setItem(STORAGE_KEY,JSON.stringify([...keys].sort()));}catch(error){console.warn('Could not apply synchronized favourites',error);}window.dispatchEvent(new CustomEvent('nsu:favourites-updated',{detail:{keys:[...keys]}}));}
+function stopListener(){if(sync.unsubscribe){sync.unsubscribe();sync.unsubscribe=null;}}
+function pause(){clearTimeout(sync.timer);sync.timer=null;}
+function schedule(){if(!sync.user||!sync.ready||!sync.pending||sync.writing||!navigator.onLine)return;pause();sync.timer=setTimeout(writeCloud,180);}
+async function writeCloud(){
+  if(!sync.user||!sync.ready||!sync.pending||sync.writing||!navigator.onLine)return;
+  pause();const uid=sync.user.uid,session=sync.session,before=new Set(sync.base),draft=readLocal();sync.writing=true;
+  let result=new Set(),committed=false;
+  try{
+    const ref=doc(db,'users',uid);
+    await runTransaction(db,async tx=>{
+      const record=await tx.get(ref),remote=normalize(record.exists()?record.data().favouriteSectionKeys:[]);
+      result=mergeDelta(before,draft,remote);
+      tx.set(ref,{favouriteSectionKeys:[...result].sort(),favouritesUpdatedAt:serverTimestamp()},{merge:true});
+    });
+    committed=true;if(sync.session!==session||sync.user?.uid!==uid)return;
+    const combined=mergeDelta(draft,readLocal(),result);sync.base=new Set(result);rememberBase(uid,result);applyLocal(combined);sync.pending=!same(combined,result);
+  }catch(error){if(sync.session===session){sync.pending=true;console.error('Favourite cloud sync failed',error);}}
+  finally{sync.writing=false;if(committed&&sync.pending&&sync.session===session)schedule();}
+}
+function receive(record){
+  if(!sync.user||!sync.ready||record.metadata?.fromCache||record.metadata?.hasPendingWrites||!record.exists())return;
+  const remote=normalize(record.data().favouriteSectionKeys),oldBase=new Set(sync.base),local=readLocal();
+  const combined=(sync.pending||sync.writing)?mergeDelta(oldBase,local,remote):remote;
+  sync.base=new Set(remote);rememberBase(sync.user.uid,remote);applyLocal(combined);sync.pending=!same(combined,remote);if(sync.pending&&!sync.writing)schedule();
+}
+function startListener(){stopListener();if(!sync.user||!sync.ready)return;const uid=sync.user.uid,session=sync.session;sync.unsubscribe=onSnapshot(doc(db,'users',uid),{includeMetadataChanges:true},record=>{if(sync.session===session&&sync.user?.uid===uid)receive(record);},error=>console.error('Favourite realtime listener failed',error));}
+async function connect(user){pause();stopListener();const session=++sync.session;sync.user=user;sync.ready=false;sync.pending=false;sync.writing=false;
+  try{
+    const record=await getDocFromServer(doc(db,'users',user.uid));if(sync.session!==session)return;
+    const remote=normalize(record.exists()?record.data().favouriteSectionKeys:[]),local=readLocal(),previous=readBase(user.uid);
+    const merged=previous.size?mergeDelta(previous,local,remote):new Set([...local,...remote]);
+    sync.base=new Set(remote);rememberBase(user.uid,remote);applyLocal(merged);sync.pending=!same(merged,remote);sync.ready=true;startListener();if(sync.pending)schedule();
+  }catch(error){if(sync.session===session){sync.ready=false;console.error('Could not initialize favourite cloud sync',error);}}
+}
+window.NSUFavouritesCloud={changed(){if(!sync.user)return;sync.pending=true;schedule();},syncNow:writeCloud};
+onAuthStateChanged(auth,user=>{
+  if(user)connect(user);
+  else{++sync.session;pause();stopListener();sync.user=null;sync.ready=false;sync.base=new Set();sync.pending=false;sync.writing=false;}
+});
+window.addEventListener('online',()=>{if(sync.user&&!sync.ready)connect(sync.user);else schedule();});
+let lastRefresh=0;
+function refresh(){if(!sync.user||!sync.ready||document.visibilityState==='hidden'||Date.now()-lastRefresh<1200)return;lastRefresh=Date.now();getDocFromServer(doc(db,'users',sync.user.uid)).then(receive).catch(error=>console.warn('Favourite refresh failed',error));}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});window.addEventListener('pageshow',refresh);
+</script>
+
 </body></html>
 

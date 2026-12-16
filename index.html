@@ -1728,8 +1728,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   </div>
 </div>
   <div class="toolbar-actions advising-export-actions section-export-actions" aria-label="Export course map">
-    <button id="exportCourseMapJpegBtn" type="button">🖼️ Export as JPEG</button>
-    <button id="exportCourseMapPdfBtn" type="button">📄 Export as PDF</button>
+    <button id="exportCourseMapJpegBtn" type="button">🖼️ Download as JPEG</button>
+    <button id="exportCourseMapPdfBtn" type="button">📄 Download as PDF</button>
   </div>
 </section>
 <section class="major-section course-selection-major" id="courseSelectionMajor" aria-labelledby="courseSelectionMajorTitle">
@@ -1761,8 +1761,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   <div class="advising-selection-table-wrap"><table class="advising-selection-table"><thead><tr><th>SL.</th><th>Course</th><th>Section</th><th>Faculty</th><th>Time</th><th>Room</th><th>Fees</th><th>Remove</th></tr></thead><tbody id="advisingSelectionRows"></tbody></table></div>
 </section>
 <div class="toolbar-actions advising-export-actions section-export-actions course-selection-export-actions" aria-label="Export course plans">
-  <button id="exportAdvisingJpegBtn" type="button">🖼️ Export as JPEG</button>
-  <button id="exportAdvisingPdfBtn" type="button">📄 Export as PDF</button>
+  <button id="exportAdvisingJpegBtn" type="button">🖼️ Download as JPEG</button>
+  <button id="exportAdvisingPdfBtn" type="button">📄 Download as PDF</button>
 </div>
 </section>
 </section>
@@ -1794,8 +1794,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     </table>
   </div>
   <div class="toolbar-actions advising-export-actions section-export-actions" aria-label="Export NSU bus schedule">
-    <button id="exportBusScheduleJpegBtn" type="button">🖼️ Export as JPEG</button>
-    <button id="exportBusSchedulePdfBtn" type="button">📄 Export as PDF</button>
+    <button id="exportBusScheduleJpegBtn" type="button">🖼️ Download as JPEG</button>
+    <button id="exportBusSchedulePdfBtn" type="button">📄 Download as PDF</button>
   </div>
 </section>
 <section class="course-timeline-section major-section" id="courseTimelineSection" aria-labelledby="courseTimelineTitle">
@@ -1816,8 +1816,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
   </div>
   <div class="toolbar-actions advising-export-actions section-export-actions course-timeline-export-actions" aria-label="Export course timeline">
-    <button id="exportCourseTimelineJpegBtn" type="button">🖼️ Export as JPEG</button>
-    <button id="exportCourseTimelinePdfBtn" type="button">📄 Export as PDF</button>
+    <button id="exportCourseTimelineJpegBtn" type="button">🖼️ Download as JPEG</button>
+    <button id="exportCourseTimelinePdfBtn" type="button">📄 Download as PDF</button>
   </div>
 </section>
 
@@ -2325,6 +2325,7 @@ function toggleFavouriteSection(courseCode,section){
   const alreadyFavourite=keys.some(key=>favouriteSectionKeys.has(key));
   keys.forEach(key=>alreadyFavourite?favouriteSectionKeys.delete(key):favouriteSectionKeys.add(key));
   try{localStorage.setItem(FAVOURITE_SECTIONS_STORAGE_KEY,JSON.stringify([...favouriteSectionKeys]));}catch(error){console.warn('Could not save favourite sections',error);}
+  window.NSUFavouritesCloud?.changed?.();
   return !alreadyFavourite;
 }
 function favouriteSectionButtonMarkup(courseCode,section){
@@ -3656,6 +3657,10 @@ window.addEventListener('storage',event=>{
   favouriteSectionKeys=readFavouriteSectionKeys();
   renderPlanner();
 });
+window.addEventListener('nsu:favourites-updated',()=>{
+  favouriteSectionKeys=readFavouriteSectionKeys();
+  renderPlanner();
+});
 // Capture selection clicks at document level so nested-table clicks still work
 // even if another table/container handler changes or stops bubbling.
 document.addEventListener('click',event=>{
@@ -4715,6 +4720,15 @@ window.addEventListener('beforeunload',event=>{
 window.BSCSEBridge = {
   getSnapshot, normalize, sameSelection, applySnapshot, persistBrowserProgress,
   readBrowserProgress, toast, setSaveState,
+  getFavouriteKeys(){return [...favouriteSectionKeys];},
+  applyFavouriteKeys(keys){
+    const next=new Set((Array.isArray(keys)?keys:[]).map(String));
+    const changed=next.size!==favouriteSectionKeys.size||[...next].some(key=>!favouriteSectionKeys.has(key));
+    favouriteSectionKeys=next;
+    try{localStorage.setItem(FAVOURITE_SECTIONS_STORAGE_KEY,JSON.stringify([...next]));}
+    catch(error){console.warn('Could not apply synchronized favourite sections',error);}
+    if(changed)window.dispatchEvent(new CustomEvent('nsu:favourites-updated',{detail:{keys:[...next]}}));
+  },
   getGuestSnapshot() {
     try { return normalize(JSON.parse(localStorage.getItem(BROWSER_STORAGE_KEY)||'null')); }
     catch (_) { return null; }
@@ -4760,6 +4774,96 @@ const state={
   user:null,ready:false,busy:false,pending:false,timer:null,writing:false,
   revision:0,lastCloudSync:null,base:null,unsubscribe:null,session:0,lastSeenSerial:0
 };
+const favouriteCloud={user:null,ready:false,base:null,pending:false,writing:false,timer:null,session:0};
+const favouriteBaselineKey=uid=>'nsu-course-tracker-favourites-cloud-base-v1-'+uid;
+const normalizeFavouriteSet=value=>new Set((Array.isArray(value)?value:[]).map(item=>String(item).trim()).filter(Boolean));
+const readLocalFavouriteSet=()=>normalizeFavouriteSet(b.getFavouriteKeys?.()||[]);
+const sameFavouriteSet=(a,b)=>a.size===b.size&&[...a].every(key=>b.has(key));
+function mergeFavouriteDelta(baseline,local,remote){
+  const output=new Set(remote);
+  const keys=new Set([...baseline,...local]);
+  for(const key of keys){
+    const was=baseline.has(key),now=local.has(key);
+    if(was===now)continue;
+    if(now)output.add(key);else output.delete(key);
+  }
+  return output;
+}
+function storedFavouriteBaseline(uid){
+  try{return normalizeFavouriteSet(JSON.parse(localStorage.getItem(favouriteBaselineKey(uid))||'[]'));}
+  catch(_){return new Set();}
+}
+function rememberFavouriteBaseline(uid,keys){
+  try{localStorage.setItem(favouriteBaselineKey(uid),JSON.stringify([...keys]));}
+  catch(error){console.warn('Could not store favourite sync baseline',error);}
+}
+function applyFavouriteSet(keys){b.applyFavouriteKeys?.([...keys]);}
+function pauseFavouriteWrite(){clearTimeout(favouriteCloud.timer);favouriteCloud.timer=null;}
+function scheduleFavouriteWrite(){
+  if(!favouriteCloud.user||!favouriteCloud.ready||!favouriteCloud.pending||favouriteCloud.writing||!navigator.onLine)return;
+  pauseFavouriteWrite();
+  favouriteCloud.timer=setTimeout(()=>writeFavouriteCloud(),180);
+}
+function favouriteSectionsChanged(){
+  if(!favouriteCloud.user)return;
+  favouriteCloud.pending=true;
+  if(favouriteCloud.ready)status('Syncing favourite sections to Google…','syncing');
+  scheduleFavouriteWrite();
+}
+async function writeFavouriteCloud(){
+  if(!favouriteCloud.user||!favouriteCloud.ready||!favouriteCloud.pending||favouriteCloud.writing||!navigator.onLine)return;
+  pauseFavouriteWrite();
+  const uid=favouriteCloud.user.uid,session=favouriteCloud.session;
+  const before=new Set(favouriteCloud.base||[]),draft=readLocalFavouriteSet();
+  favouriteCloud.writing=true;
+  let result=new Set(),committed=false;
+  try{
+    const ref=doc(database,'users',uid);
+    await runTransaction(database,async transaction=>{
+      const record=await transaction.get(ref);
+      const remote=normalizeFavouriteSet(record.exists()?record.data().favouriteSectionKeys:[]);
+      result=mergeFavouriteDelta(before,draft,remote);
+      transaction.set(ref,{
+        favouriteSectionKeys:[...result].sort(),
+        favouritesUpdatedAt:serverTimestamp()
+      },{merge:true});
+    });
+    committed=true;
+    if(favouriteCloud.session!==session||favouriteCloud.user?.uid!==uid)return;
+    const present=readLocalFavouriteSet();
+    const combined=mergeFavouriteDelta(draft,present,result);
+    favouriteCloud.base=new Set(result);
+    rememberFavouriteBaseline(uid,result);
+    applyFavouriteSet(combined);
+    favouriteCloud.pending=!sameFavouriteSet(combined,result);
+    if(!favouriteCloud.pending&&!state.pending)markCloudSaved('✓ Favourite sections synced across devices');
+  }catch(error){
+    if(favouriteCloud.session===session){
+      favouriteCloud.pending=true;
+      console.error('Favourite cloud sync failed',error);
+      status('⚠ Favourite sections are saved locally; cloud sync failed ('+errMsg(error)+').','error');
+    }
+  }finally{
+    favouriteCloud.writing=false;
+    if(committed&&favouriteCloud.pending&&favouriteCloud.ready&&favouriteCloud.session===session)scheduleFavouriteWrite();
+  }
+}
+function receiveRemoteFavouriteSections(record){
+  if(!favouriteCloud.user||!favouriteCloud.ready||record.metadata?.fromCache||record.metadata?.hasPendingWrites)return;
+  const raw=record.exists()?record.data():null;
+  if(!raw)return;
+  const remote=normalizeFavouriteSet(raw.favouriteSectionKeys);
+  const oldBase=new Set(favouriteCloud.base||remote);
+  const local=readLocalFavouriteSet();
+  const combined=(favouriteCloud.pending||favouriteCloud.writing)
+    ?mergeFavouriteDelta(oldBase,local,remote):remote;
+  favouriteCloud.base=new Set(remote);
+  rememberFavouriteBaseline(favouriteCloud.user.uid,remote);
+  applyFavouriteSet(combined);
+  favouriteCloud.pending=!sameFavouriteSet(combined,remote);
+  if(favouriteCloud.pending&&!favouriteCloud.writing)scheduleFavouriteWrite();
+}
+window.NSUFavouritesCloud={changed:favouriteSectionsChanged,syncNow:writeFavouriteCloud};
 const stateTitles={
   checking:'Connecting live sync…',syncing:'Syncing to cloud…',
   synced:'Live sync active',offline:'Offline · saved locally',
@@ -4924,7 +5028,7 @@ async function writeCloud(){
         preAdvisedIds:result.preAdvisedIds,theme:result.theme,
         busPreference:result.busPreference,
         savedAt:result.savedAt,updatedAt:serverTimestamp(),syncSerial:serial
-      });
+      },{merge:true});
     });
     committed=true;
     if(state.session!==session||state.user?.uid!==uid)return;
@@ -4957,6 +5061,7 @@ async function writeCloud(){
 // represent older data or optimistic local transactions.
 function receiveRemote(record){
   if(!state.user||!state.ready||record.metadata?.fromCache||record.metadata?.hasPendingWrites)return;
+  receiveRemoteFavouriteSections(record);
   const raw=record.exists()?record.data():null;
   if(!raw)return;
   const remote=b.normalize(raw);
@@ -5006,11 +5111,12 @@ function startListener(){
 window.BSCSECloud={changed,saveNow:async()=>{
   if(!state.user){b.toast('Saved in this browser. Sign in for live sync.','info');return;}
   if(!state.ready){await connectAccount(state.user);return;}
-  if(!state.pending){
+  if(state.pending)await writeCloud();
+  if(favouriteCloud.pending)await writeFavouriteCloud();
+  if(!state.pending&&!favouriteCloud.pending){
     if(!state.unsubscribe){await checkCloudUpdates();return;}
-    markCloudSaved('✓ Live sync already up to date');return;
+    markCloudSaved('✓ Live sync already up to date');
   }
-  await writeCloud();
 }};
 // Ask only at first sign-in if this browser already has a different saved
 // copy. After sign-in, onSnapshot keeps copies in sync automatically.
@@ -5022,10 +5128,12 @@ async function askWhichCopy(){
   });
 }
 async function connectAccount(user){
-  pause();stopListener();
+  pause();stopListener();pauseFavouriteWrite();
   const session=++state.session;
   state.ready=false;state.busy=true;state.pending=false;
   state.base=null;state.lastCloudSync=null;state.lastSeenSerial=0;
+  favouriteCloud.user=user;favouriteCloud.ready=false;favouriteCloud.base=null;
+  favouriteCloud.pending=false;favouriteCloud.writing=false;favouriteCloud.session=session;
   state.user=user;buttons();
   $('cloudHeading').textContent=user.displayName?'Signed in: '+user.displayName:'Signed in with Google';
   status('Connecting real-time Google cloud sync…','checking');
@@ -5040,6 +5148,16 @@ async function connectAccount(user){
     const record=await getDocFromServer(ref);
     if(state.session!==session||state.user?.uid!==user.uid)return;
     const cloud=record.exists()?b.normalize(record.data()):null;
+    const cloudFavouriteKeys=normalizeFavouriteSet(record.exists()?record.data().favouriteSectionKeys:[]);
+    const localFavouriteKeys=readLocalFavouriteSet();
+    const previousFavouriteBase=storedFavouriteBaseline(user.uid);
+    const mergedFavouriteKeys=previousFavouriteBase.size
+      ?mergeFavouriteDelta(previousFavouriteBase,localFavouriteKeys,cloudFavouriteKeys)
+      :new Set([...localFavouriteKeys,...cloudFavouriteKeys]);
+    favouriteCloud.base=new Set(cloudFavouriteKeys);
+    rememberFavouriteBaseline(user.uid,cloudFavouriteKeys);
+    applyFavouriteSet(mergedFavouriteKeys);
+    favouriteCloud.pending=!sameFavouriteSet(mergedFavouriteKeys,cloudFavouriteKeys);
     state.base=cloud||blankProgress();
     state.lastSeenSerial=Number(record.exists()?record.data().syncSerial:0)||0;
     if(cloud){
@@ -5067,15 +5185,16 @@ async function connectAccount(user){
     }
     rememberBaseline(cloud||blankProgress());
     localStorage.setItem(migratedKey(user.uid),'1');
-    state.ready=true;state.busy=false;
+    state.ready=true;state.busy=false;favouriteCloud.ready=true;
     startListener();
     if(state.pending){status('Uploading this browser’s saved progress…','syncing');scheduleCloud();}
     else markCloudSaved('✓ Live sync connected · watching for changes');
+    if(favouriteCloud.pending)scheduleFavouriteWrite();
   }catch(error){
     if(state.session!==session)return;
     console.error('Initial live sync failed',error);
     applyReceived(local||blankProgress());
-    state.ready=false;state.busy=false;state.pending=true;
+    state.ready=false;state.busy=false;state.pending=true;favouriteCloud.ready=false;
     status('⚠ Cloud connection failed ('+errMsg(error)+'). Local edits are safe. Use Sync now to retry.','error');
   }
 }
@@ -5104,13 +5223,16 @@ $('googleSignIn').addEventListener('click',async()=>{
 });
 $('googleSignOut').addEventListener('click',async()=>{
   if(state.pending && state.ready && navigator.onLine) await writeCloud();
-  if(state.pending) b.toast('Cloud sync is pending. Your selections are saved locally on this device.','info');
+  if(favouriteCloud.pending && favouriteCloud.ready && navigator.onLine) await writeFavouriteCloud();
+  if(state.pending||favouriteCloud.pending) b.toast('Cloud sync is pending. Your changes are saved locally on this device.','info');
   try{await signOut(auth);}catch(error){b.toast('Sign-out failed: '+errMsg(error),'error');}
 });
 $('cloudSyncNow').addEventListener('click',async()=>{
   if(!state.user)return;
   if(!state.ready){await connectAccount(state.user);return;}
-  state.pending=true; await writeCloud();
+  if(state.pending){await writeCloud();}
+  if(favouriteCloud.pending){await writeFavouriteCloud();}
+  if(!state.pending&&!favouriteCloud.pending)markCloudSaved('✓ All course progress and favourites are synced');
 });
 window.addEventListener('offline',()=>{
   if(state.user)status('No internet · changes are still saved locally until cloud sync resumes','offline');
@@ -5121,6 +5243,7 @@ window.addEventListener('online',()=>{
   if(!state.ready){connectAccount(state.user);return;}
   if(!state.unsubscribe)startListener();
   if(state.pending)scheduleCloud();
+  if(favouriteCloud.pending)scheduleFavouriteWrite();
   else checkCloudUpdates();
 });
 // Mobile browsers may suspend a background tab's Firestore listener. When a
@@ -5143,9 +5266,10 @@ window.addEventListener('focus',refreshWhenForegrounded);
 onAuthStateChanged(auth,user=>{
   if(user){connectAccount(user);}
   else{
-    ++state.session;pause();stopListener();
+    ++state.session;pause();stopListener();pauseFavouriteWrite();
     state.user=null;state.ready=false;state.busy=false;state.pending=false;
     state.writing=false;state.base=null;state.lastSeenSerial=0;state.lastCloudSync=null;
+    favouriteCloud.user=null;favouriteCloud.ready=false;favouriteCloud.base=null;favouriteCloud.pending=false;favouriteCloud.writing=false;favouriteCloud.session=state.session;
     b.switchToGuest();
     $('cloudHeading').textContent='Google cloud backup';
     status('Not signed in · automatic saving is active in this browser','local');
