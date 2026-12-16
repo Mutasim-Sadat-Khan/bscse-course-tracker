@@ -2509,7 +2509,7 @@ function renderCourseTimeline(){
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle" role="slider" aria-label="Move timeline time marker" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle" role="slider" aria-label="Move timeline time marker from top" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><button type="button" class="course-timeline-playhead-handle is-bottom" role="slider" aria-label="Move timeline time marker from bottom" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
   if(empty)empty.hidden=advisingSelections.length>0;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
@@ -5669,6 +5669,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       background:#ffe17b;
       box-shadow:0 0 0 4px rgba(255,211,79,.24),0 2px 7px rgba(0,0,0,.28),0 0 13px rgba(255,211,79,.62);
     }
+    .course-timeline-playhead-handle.is-bottom{top:auto;bottom:-15px;}
     .course-timeline-playhead-handle:active{
       transform:translateX(-50%)!important;
     }
@@ -5807,7 +5808,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     if(!timelineGrid||!track)return null;
     const playhead=timelineGrid.querySelector('.course-timeline-playhead');
     const label=playhead?.querySelector('.course-timeline-playhead-label');
-    const handle=playhead?.querySelector('.course-timeline-playhead-handle');
+    const handles=playhead?.querySelectorAll('.course-timeline-playhead-handle');
     if(!playhead||!label)return null;
 
     const trackRect=track.getBoundingClientRect();
@@ -5847,24 +5848,24 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     const lineX=trackRect.left+localX-gridRect.left;
     playhead.style.left=`${lineX}px`;
 
-    // Keep the time badge clear of the pointer. On touch, leave a larger
-    // gap above the finger; the mobile scrub handle sits at the top of the
-    // playhead, so its label is deliberately placed above that handle.
+    // Keep the time badge attached to the user's finger while scrubbing.
+    // It follows both horizontal and vertical finger movement, but stays
+    // above the finger with enough clearance to remain readable.
     const playheadTop=52;
     const labelY=Number.isFinite(clientY)?clientY:gridRect.top+90;
-    const labelGap=pointerType==='touch'?28:10;
+    const labelGap=pointerType==='touch'?38:10;
     const labelTop=Math.max(-42,Math.min(gridRect.height-playheadTop-24,labelY-gridRect.top-playheadTop-labelGap));
     playhead.style.setProperty('--playhead-label-natural-top',`${labelTop}px`);
     playhead.style.setProperty('--playhead-label-top',`${labelTop}px`);
     label.textContent=formatPlayheadTime(minute);
     playhead.classList.toggle('is-snapped',snappedMinute!==null);
     playhead.hidden=false;
-    if(handle){
+    handles?.forEach(handle=>{
       handle.setAttribute('aria-valuemin',String(start));
       handle.setAttribute('aria-valuemax',String(end));
       handle.setAttribute('aria-valuenow',String(minute));
       handle.setAttribute('aria-valuetext',formatPlayheadTime(minute));
-    }
+    });
     return minute;
   }
 
@@ -5877,11 +5878,10 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   if(timelineGrid){
     timelineGrid.addEventListener('pointermove',event=>{
       if(activeScrubPointerId===event.pointerId){
-        const gridRect=timelineGrid.getBoundingClientRect();
-        // The handle's centre is aligned with the playhead top (52px into
-        // the grid). Keeping the label above this point prevents the user's
-        // finger from covering the live time readout while dragging.
-        updatePlayheadAt(event.clientX-activeScrubPointerOffsetX,gridRect.top+52,referenceTrack(),'touch');
+        // Follow the finger on both axes. The time badge is kept above the
+        // current finger position by updatePlayheadAt(), so it remains visible
+        // even when the finger moves up or down along the timeline.
+        updatePlayheadAt(event.clientX-activeScrubPointerOffsetX,event.clientY,referenceTrack(),'touch');
         return;
       }
       if(event.pointerType==='touch')return;
