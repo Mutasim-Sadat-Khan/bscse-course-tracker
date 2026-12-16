@@ -1848,6 +1848,20 @@ function electivePickerMarkup(c){
       `<option value="" ${selected?'':'selected'}>${locked?(slotIndex===2&&trailLock?'Select Elect 2 first…':'Select Elect 1 first…'):'Choose elective course…'}</option>${choices}</select>`+
       `<small class="elective-picker-hint">${esc(hint)}</small>`;
 }
+function removeObsoleteAdvisingSelection(courseCode,changingSlot){
+  const normalized=String(courseCode??'').replace(/\s+/g,'').toUpperCase();
+  if(!normalized)return;
+  // A section selected for the previous elective should not remain in the
+  // advising timetable after that elective is replaced. Keep it if another
+  // completed or pre-advised course still uses the same catalogue code.
+  const stillUsed=COURSES.some(course=>course.id!==changingSlot &&
+    (preAdvisedIds.includes(course.id)||checkedIds.has(course.id)) &&
+    offeredCodeForCourse(course)===normalized);
+  if(stillUsed)return;
+  const index=advisingSelections.findIndex(item=>
+    String(item.courseCode??'').replace(/\s+/g,'').toUpperCase()===normalized);
+  if(index>=0)advisingSelections.splice(index,1);
+}
 function changeElectiveCourse(slot,code){
   const slots=electiveSlots();
   if(!slots.includes(slot))return;
@@ -1857,6 +1871,7 @@ function changeElectiveCourse(slot,code){
   const c=courseById.get(slot);
   if(!c)return;
   const resetPicker=()=>{buildTable();renderPlanner();};
+  const clearedSelections=[];
   if(!first && !electiveTrail()){
     toast('Select a course for Elect 1 before choosing Elect 2 or Elect 3.','error');
     resetPicker();return;
@@ -1869,8 +1884,10 @@ function changeElectiveCourse(slot,code){
     toast('Clear Elect 3 before clearing Elect 2.','error');
     resetPicker();return;
   }
-  if(old && (checkedIds.has(slot)||preAdvisedIds.includes(slot))){
-    toast(`Remove Elect ${slots.indexOf(slot)+1} from completed/pre-advising before changing its selected course.`,'error');
+  // A completed elective cannot be silently changed, but a planned elective
+  // may be replaced; its pre-advising row uses the selected course dynamically.
+  if(old && checkedIds.has(slot)){
+    toast(`Uncheck Elect ${slots.indexOf(slot)+1} before changing its selected course.`,'error');
     resetPicker();return;
   }
   if(code){
@@ -1888,8 +1905,8 @@ function changeElectiveCourse(slot,code){
         const entry=electiveLookup().get(electiveSelections[id]);
         return entry && entry.trailId!==selection.trailId;
       });
-      if(mismatched.some(id=>checkedIds.has(id)||preAdvisedIds.includes(id))){
-        toast('Remove Elect 2 from completed/pre-advising before changing the Elect 1 trail.','error');
+      if(mismatched.some(id=>checkedIds.has(id))){
+        toast('Uncheck Elect 2 before changing the Elect 1 trail.','error');
         resetPicker();return;
       }
       if(mismatched.length){
@@ -1897,7 +1914,10 @@ function changeElectiveCourse(slot,code){
         if(!window.confirm(`Switch to ${selection.trailName}? This will clear ${names}, which must match Elect 1's trail.`)){
           resetPicker();return;
         }
-        for(const id of mismatched)delete electiveSelections[id];
+        for(const id of mismatched){
+          clearedSelections.push({slot:id,code:electiveSelections[id]});
+          delete electiveSelections[id];
+        }
       }
     }
     electiveSelections[slot]=code;
@@ -1910,6 +1930,8 @@ function changeElectiveCourse(slot,code){
     delete electiveSelections[slot];
     toast(`Elect ${slots.indexOf(slot)+1} selection cleared`,'info');
   }
+  if(old)removeObsoleteAdvisingSelection(old,slot);
+  for(const cleared of clearedSelections)removeObsoleteAdvisingSelection(cleared.code,cleared.slot);
   revision++;
   buildTable();updateTotals();renderPlanner();queueAutoSave();
 }
@@ -3308,13 +3330,16 @@ function renderOpenElectOptions(){
 function chooseOpenElectCourse(code){
   const slot=openElectSlot(),old=openElectSelections[slot]||'';
   if(old===code){closeOpenElectMenu();return;}
-  if(old && (checkedIds.has(slot)||preAdvisedIds.includes(slot))){
-    toast('Uncheck or remove Open Elect from pre-advising before changing its course.','error');return;
+  // Open Elect may be changed while it is pre-advised. Keep the completion
+  // lock so changing a course already marked completed cannot rewrite history.
+  if(checkedIds.has(slot)){
+    toast('Uncheck Open Elect before changing its course.','error');return;
   }
   if(code && (!OPEN_ELECT_CATALOG_MAP.has(code)||completedCatalogCodes().has(code))){
     toast('Choose an available, 3-credit course you have not completed.','error');return;
   }
   if(code)openElectSelections[slot]=code;else delete openElectSelections[slot];
+  if(old)removeObsoleteAdvisingSelection(old,slot);
   closeOpenElectMenu();
   revision++;buildTable();renderPlanner();updateTotals();queueAutoSave();
   toast(code?`${prettyCatalogCode(code)} ${OPEN_ELECT_CATALOG_MAP.get(code).title} chosen for Open Elect`:'Open Elect selection cleared','success');
