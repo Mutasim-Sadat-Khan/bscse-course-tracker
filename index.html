@@ -1465,6 +1465,92 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
 </style>
 
+
+<style id="course-timeline-tooltip-styles">
+  /* A custom, accessible callout tooltip for timeline classes and bus events. */
+  .course-timeline-tooltip{
+    --tooltip-surface:#f8fffa;
+    --tooltip-tail:#eaf7ef;
+    --tooltip-ink:#173b2d;
+    --tooltip-border:rgba(38,133,83,.30);
+    position:fixed;
+    z-index:10050;
+    box-sizing:border-box;
+    width:max-content;
+    min-width:min(190px,calc(100vw - 24px));
+    max-width:min(360px,calc(100vw - 24px));
+    padding:12px 15px 13px;
+    border:1px solid var(--tooltip-border);
+    border-radius:17px 17px 17px 7px;
+    background:linear-gradient(145deg,var(--tooltip-surface),var(--tooltip-tail));
+    color:var(--tooltip-ink);
+    box-shadow:0 14px 36px rgba(7,22,18,.22),0 2px 8px rgba(7,22,18,.10);
+    font:650 12px/1.55 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    letter-spacing:.005em;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    pointer-events:none;
+    opacity:0;
+    visibility:hidden;
+    transform:translateY(6px) scale(.985);
+    transform-origin:bottom center;
+    transition:opacity .16s ease,transform .16s ease,visibility .16s ease;
+  }
+  .course-timeline-tooltip::before{
+    content:"";
+    position:absolute;
+    top:0;
+    left:16px;
+    width:34px;
+    height:3px;
+    border-radius:0 0 5px 5px;
+    background:linear-gradient(90deg,#168452,#76dfaa);
+  }
+  .course-timeline-tooltip::after{
+    content:"";
+    position:absolute;
+    left:var(--tooltip-arrow-x,50%);
+    bottom:-8px;
+    width:0;
+    height:0;
+    transform:translateX(-50%);
+    border-left:8px solid transparent;
+    border-right:8px solid transparent;
+    border-top:8px solid var(--tooltip-tail);
+  }
+  .course-timeline-tooltip.is-visible{
+    opacity:1;
+    visibility:visible;
+    transform:translateY(0) scale(1);
+  }
+  .course-timeline-tooltip.is-below{
+    transform-origin:top center;
+  }
+  .course-timeline-tooltip.is-below::after{
+    top:-8px;
+    bottom:auto;
+    border-top:0;
+    border-bottom:8px solid var(--tooltip-surface);
+  }
+  [data-theme="dark"] .course-timeline-tooltip{
+    --tooltip-surface:#203d35;
+    --tooltip-tail:#172d3b;
+    --tooltip-ink:#f0fff6;
+    --tooltip-border:rgba(126,225,174,.48);
+    background:linear-gradient(145deg,var(--tooltip-surface),var(--tooltip-tail));
+    box-shadow:0 16px 40px rgba(0,0,0,.42),0 2px 9px rgba(0,0,0,.24);
+  }
+  .course-timeline-event:focus-visible,
+  .course-timeline-bus-event:focus-visible,
+  .course-timeline-bus-return:focus-visible{
+    outline:2px solid #8de8b6;
+    outline-offset:3px;
+  }
+  @media(prefers-reduced-motion:reduce){
+    .course-timeline-tooltip{transition:none;}
+  }
+</style>
+
 </head>
 <body>
 <main>
@@ -2325,7 +2411,7 @@ function renderCourseTimeline(){
       const width=Math.max(0,position(event.end)-left);
       const details=[event.code,event.section?`Section ${event.section}`:'',event.time,event.room?`Room ${event.room}`:''].filter(Boolean).join(' · ');
       const label=event.section?`${event.code} · ${event.section}`:event.code;
-      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" title="${esc(details)}" aria-label="${esc(details)}">${esc(label)}</div>`;
+      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-tooltip="${esc(details)}" aria-label="${esc(details)}" tabindex="0">${esc(label)}</div>`;
     }).join('');
 
     let busBar='';
@@ -2335,14 +2421,14 @@ function renderCourseTimeline(){
         const busLeft=position(bus.pickupMinutes);
         const busWidth=Math.max(0,position(bus.arrivalMinutes)-busLeft);
         const busDetails=`${selectedRoute.name} · ${selectedStop}: pickup ${bus.pickupTime} → approximate arrival at NSU ${bus.arrivalTime}`;
-        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:8px" title="${esc(busDetails)}" aria-label="${esc(busDetails)}"><span>BUS</span></div>`;
+        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:8px" data-tooltip="${esc(busDetails)}" aria-label="${esc(busDetails)}" tabindex="0"><span>BUS</span></div>`;
       }
       if(bus.returnMinutes!==null){
         const returnPosition=position(bus.returnMinutes);
         const returnEndPosition=position(bus.returnMinutes+60);
         const returnWidth=Math.max(0,returnEndPosition-returnPosition);
         const returnDetails=`Return bus departs NSU at ${bus.returnTime}. The gradient spans one hour as a visual guide only; the supplied schedule does not list the arrival time at ${selectedStop}.`;
-        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:8px" title="${esc(returnDetails)}" aria-label="${esc(returnDetails)}">↩ ${esc(bus.returnTime)}</div>`;
+        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:8px" data-tooltip="${esc(returnDetails)}" aria-label="${esc(returnDetails)}" tabindex="0">↩ ${esc(bus.returnTime)}</div>`;
       }
     }
 
@@ -5431,6 +5517,112 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   [data-theme="dark"] .course-timeline-bus-event{background:#c9940d;border-color:rgba(255,255,255,.2);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.28);}
   [data-theme="dark"] .course-timeline-bus-return{background:linear-gradient(90deg,#c58b08 0%,rgba(197,139,8,.88) 22%,rgba(197,139,8,.55) 56%,rgba(197,139,8,.20) 82%,rgba(197,139,8,0) 100%);border:0;border-radius:6px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:none;}
 </style>
+
+
+<script id="course-timeline-tooltip-script">
+(function initCourseTimelineTooltips(){
+  const selector='.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return';
+  const tooltip=document.createElement('div');
+  tooltip.className='course-timeline-tooltip';
+  tooltip.id='courseTimelineTooltip';
+  tooltip.setAttribute('role','tooltip');
+  tooltip.setAttribute('aria-hidden','true');
+  document.body.appendChild(tooltip);
+
+  let activeTarget=null;
+  let positionFrame=0;
+
+  function findTarget(node){
+    return node instanceof Element?node.closest(selector):null;
+  }
+
+  function positionTooltip(){
+    positionFrame=0;
+    if(!activeTarget)return;
+    if(!activeTarget.isConnected){hideTooltip();return;}
+    const rect=activeTarget.getBoundingClientRect();
+    const tip=tooltip.getBoundingClientRect();
+    const margin=12;
+    const viewportWidth=document.documentElement.clientWidth;
+    const viewportHeight=document.documentElement.clientHeight;
+    const center=rect.left+rect.width/2;
+    const left=Math.max(margin,Math.min(center-tip.width/2,viewportWidth-tip.width-margin));
+    let top=rect.top-tip.height-12;
+    let below=false;
+    if(top<margin){
+      top=rect.bottom+12;
+      below=true;
+    }
+    if(top+tip.height>viewportHeight-margin){
+      if(rect.top-tip.height-12>=margin){
+        top=rect.top-tip.height-12;
+        below=false;
+      }else{
+        top=Math.max(margin,viewportHeight-tip.height-margin);
+      }
+    }
+    tooltip.classList.toggle('is-below',below);
+    const arrowX=Math.max(16,Math.min(tip.width-16,center-left));
+    tooltip.style.setProperty('--tooltip-arrow-x',`${arrowX}px`);
+    tooltip.style.left=`${left}px`;
+    tooltip.style.top=`${top}px`;
+  }
+
+  function schedulePosition(){
+    if(positionFrame)return;
+    positionFrame=requestAnimationFrame(positionTooltip);
+  }
+
+  function showTooltip(target){
+    const message=target.getAttribute('data-tooltip');
+    if(!message)return;
+    if(activeTarget&&activeTarget!==target)activeTarget.removeAttribute('aria-describedby');
+    activeTarget=target;
+    tooltip.textContent=message;
+    tooltip.setAttribute('aria-hidden','false');
+    tooltip.classList.add('is-visible');
+    target.setAttribute('aria-describedby',tooltip.id);
+    schedulePosition();
+  }
+
+  function hideTooltip(target){
+    if(target&&target!==activeTarget)return;
+    if(activeTarget)activeTarget.removeAttribute('aria-describedby');
+    activeTarget=null;
+    tooltip.classList.remove('is-visible','is-below');
+    tooltip.setAttribute('aria-hidden','true');
+  }
+
+  document.addEventListener('pointerover',event=>{
+    if(event.pointerType==='touch')return;
+    const target=findTarget(event.target);
+    if(target)showTooltip(target);
+  });
+
+  document.addEventListener('pointerout',event=>{
+    const from=findTarget(event.target);
+    const to=findTarget(event.relatedTarget);
+    if(from&&from===activeTarget&&to!==from)hideTooltip(from);
+  });
+
+  document.addEventListener('focusin',event=>{
+    const target=findTarget(event.target);
+    if(target)showTooltip(target);
+  });
+
+  document.addEventListener('focusout',event=>{
+    const from=findTarget(event.target);
+    const to=findTarget(event.relatedTarget);
+    if(from&&from===activeTarget&&to!==from)hideTooltip(from);
+  });
+
+  window.addEventListener('resize',schedulePosition,{passive:true});
+  window.addEventListener('scroll',schedulePosition,{passive:true,capture:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)hideTooltip();
+  });
+})();
+</script>
 
 </body>
 </html>
