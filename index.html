@@ -5847,11 +5847,13 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     const lineX=trackRect.left+localX-gridRect.left;
     playhead.style.left=`${lineX}px`;
 
-    // Keep the time badge near the user's finger/mouse, but leave room for the
-    // mobile scrub handle at the top edge of the timeline.
+    // Keep the time badge clear of the pointer. On touch, leave a larger
+    // gap above the finger; the mobile scrub handle sits at the top of the
+    // playhead, so its label is deliberately placed above that handle.
     const playheadTop=52;
     const labelY=Number.isFinite(clientY)?clientY:gridRect.top+90;
-    const labelTop=Math.max(-42,Math.min(gridRect.height-playheadTop-24,labelY-gridRect.top-playheadTop-10));
+    const labelGap=pointerType==='touch'?28:10;
+    const labelTop=Math.max(-42,Math.min(gridRect.height-playheadTop-24,labelY-gridRect.top-playheadTop-labelGap));
     playhead.style.setProperty('--playhead-label-natural-top',`${labelTop}px`);
     playhead.style.setProperty('--playhead-label-top',`${labelTop}px`);
     label.textContent=formatPlayheadTime(minute);
@@ -5876,15 +5878,21 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     timelineGrid.addEventListener('pointermove',event=>{
       if(activeScrubPointerId===event.pointerId){
         const gridRect=timelineGrid.getBoundingClientRect();
-        updatePlayheadAt(event.clientX-activeScrubPointerOffsetX,gridRect.top+92,referenceTrack(),'touch');
+        // The handle's centre is aligned with the playhead top (52px into
+        // the grid). Keeping the label above this point prevents the user's
+        // finger from covering the live time readout while dragging.
+        updatePlayheadAt(event.clientX-activeScrubPointerOffsetX,gridRect.top+52,referenceTrack(),'touch');
         return;
       }
       if(event.pointerType==='touch')return;
-      // Keep the playhead visible while merely hovering over an event.
-      // Suppress it only while the pointer remains over the event whose
-      // click-open tooltip is currently active.
+      // A desktop tooltip is click-activated and remains open only while
+      // the pointer stays inside that same course/bus event. Merely hovering
+      // over an event never hides the playhead or opens a tooltip.
       const hoveredTarget=findTarget(event.target);
-      if(activeTarget&&hoveredTarget===activeTarget){hidePlayhead();return;}
+      if(activeTarget){
+        if(hoveredTarget===activeTarget){hidePlayhead();return;}
+        hideTooltip();
+      }
       updatePlayhead(event);
     },{passive:true});
 
@@ -6013,7 +6021,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       Math.max(start,Math.min(end,current+(event.key==='ArrowRight'?step:-step)));
     const rect=track.getBoundingClientRect();
     const x=rect.left+((next-start)/(end-start))*rect.width;
-    updatePlayheadAt(x,timelineGrid.getBoundingClientRect().top+92,track,'touch');
+    updatePlayheadAt(x,timelineGrid.getBoundingClientRect().top+52,track,'touch');
   });
 
   window.addEventListener('resize',schedulePosition,{passive:true});
