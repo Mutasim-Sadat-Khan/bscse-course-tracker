@@ -1414,7 +1414,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-legend-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(135deg,#168452,#36b879);box-shadow:0 1px 4px rgba(18,110,69,.2);}
   .course-timeline-range{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid #c8e5d3;border-radius:999px;background:#edf7f0;color:#176440;font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .course-timeline-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--light);overscroll-behavior-x:contain;scrollbar-width:thin;}
-  .course-timeline-grid{min-width:1080px;padding:0 12px 8px;}
+  .course-timeline-grid{position:relative;min-width:1080px;padding:0 12px 8px;}
   .course-timeline-axis-row,.course-timeline-day-row{display:grid;grid-template-columns:116px minmax(0,1fr);}
   .course-timeline-axis-row{height:52px;border-bottom:1px solid var(--line);}
   .course-timeline-axis-label{display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;}
@@ -1467,25 +1467,28 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 
 
 <style id="course-timeline-tooltip-styles">
-  /* A custom, accessible callout tooltip for timeline classes and bus events. */
+  /* Clean rounded-rectangle tooltip with structured, easy-to-scan details. */
   .course-timeline-tooltip{
-    --tooltip-surface:#f8fffa;
-    --tooltip-tail:#eaf7ef;
-    --tooltip-ink:#173b2d;
-    --tooltip-border:rgba(38,133,83,.30);
+    --tooltip-surface:#f8fbff;
+    --tooltip-ink:#172b3a;
+    --tooltip-muted:#526779;
+    --tooltip-border:rgba(86,119,145,.38);
     position:fixed;
     z-index:10050;
     box-sizing:border-box;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
     width:max-content;
-    min-width:min(190px,calc(100vw - 24px));
-    max-width:min(360px,calc(100vw - 24px));
-    padding:12px 15px 13px;
+    min-width:min(220px,calc(100vw - 24px));
+    max-width:min(340px,calc(100vw - 24px));
+    padding:13px 16px 14px;
     border:1px solid var(--tooltip-border);
-    border-radius:17px 17px 17px 7px;
-    background:linear-gradient(145deg,var(--tooltip-surface),var(--tooltip-tail));
+    border-radius:14px;
+    background:var(--tooltip-surface);
     color:var(--tooltip-ink);
-    box-shadow:0 14px 36px rgba(7,22,18,.22),0 2px 8px rgba(7,22,18,.10);
-    font:650 12px/1.55 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    box-shadow:0 14px 36px rgba(7,22,34,.24),0 2px 8px rgba(7,22,34,.10);
+    font:600 12px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
     letter-spacing:.005em;
     white-space:normal;
     overflow-wrap:anywhere;
@@ -1493,52 +1496,36 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     opacity:0;
     visibility:hidden;
     transform:translateY(6px) scale(.985);
-    transform-origin:bottom center;
     transition:opacity .16s ease,transform .16s ease,visibility .16s ease;
   }
-  .course-timeline-tooltip::before{
-    content:"";
-    position:absolute;
-    top:0;
-    left:16px;
-    width:34px;
-    height:3px;
-    border-radius:0 0 5px 5px;
-    background:linear-gradient(90deg,#168452,#76dfaa);
+  .course-timeline-tooltip-title{
+    display:block;
+    color:var(--tooltip-ink);
+    font-size:13px;
+    font-weight:850;
+    line-height:1.4;
   }
-  .course-timeline-tooltip::after{
-    content:"";
-    position:absolute;
-    left:var(--tooltip-arrow-x,50%);
-    bottom:-8px;
-    width:0;
-    height:0;
-    transform:translateX(-50%);
-    border-left:8px solid transparent;
-    border-right:8px solid transparent;
-    border-top:8px solid var(--tooltip-tail);
+  .course-timeline-tooltip-line{
+    display:block;
+    color:var(--tooltip-ink);
+    font-weight:650;
+  }
+  .course-timeline-tooltip-muted{
+    display:block;
+    color:var(--tooltip-muted);
+    font-weight:600;
   }
   .course-timeline-tooltip.is-visible{
     opacity:1;
     visibility:visible;
     transform:translateY(0) scale(1);
   }
-  .course-timeline-tooltip.is-below{
-    transform-origin:top center;
-  }
-  .course-timeline-tooltip.is-below::after{
-    top:-8px;
-    bottom:auto;
-    border-top:0;
-    border-bottom:8px solid var(--tooltip-surface);
-  }
   [data-theme="dark"] .course-timeline-tooltip{
-    --tooltip-surface:#203d35;
-    --tooltip-tail:#172d3b;
-    --tooltip-ink:#f0fff6;
-    --tooltip-border:rgba(126,225,174,.48);
-    background:linear-gradient(145deg,var(--tooltip-surface),var(--tooltip-tail));
-    box-shadow:0 16px 40px rgba(0,0,0,.42),0 2px 9px rgba(0,0,0,.24);
+    --tooltip-surface:#1d3040;
+    --tooltip-ink:#edf6ff;
+    --tooltip-muted:#b7c8d8;
+    --tooltip-border:rgba(126,160,185,.48);
+    box-shadow:0 16px 40px rgba(0,0,0,.44),0 2px 9px rgba(0,0,0,.25);
   }
   .course-timeline-event:focus-visible,
   .course-timeline-bus-event:focus-visible,
@@ -2343,6 +2330,9 @@ function renderCourseTimeline(){
     ?Math.ceil(latestBusTime/60)*60
     :COURSE_TIMELINE_END_MINUTES;
   const duration=end-start;
+  grid.dataset.timelineStart=String(start);
+  grid.dataset.timelineEnd=String(end);
+  const formatTimelineDetailTime=minute=>formatCourseTimelineClock(minute).replace(/^(\d):/,'0$1:');
   const ticks=[];
   for(let minute=start;minute<=end;minute+=60)ticks.push(minute);
   const position=minute=>Math.max(0,Math.min(100,((minute-start)/duration)*100));
@@ -2409,9 +2399,12 @@ function renderCourseTimeline(){
     const blocks=events.map(event=>{
       const left=position(event.start);
       const width=Math.max(0,position(event.end)-left);
-      const details=[event.code,event.section?`Section ${event.section}`:'',event.time,event.room?`Room ${event.room}`:''].filter(Boolean).join(' · ');
+      const tooltipTitle=event.section?`${event.code} · Section ${event.section}`:event.code;
+      const tooltipTime=`${dayCode} ${formatTimelineDetailTime(event.start)} - ${formatTimelineDetailTime(event.end)}`;
+      const tooltipRoom=event.room?`Room ${event.room}`:'';
+      const accessibleDetails=[tooltipTitle,tooltipTime,tooltipRoom].filter(Boolean).join('. ');
       const label=event.section?`${event.code} · ${event.section}`:event.code;
-      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-tooltip="${esc(details)}" aria-label="${esc(details)}" tabindex="0">${esc(label)}</div>`;
+      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-start-minute="${event.start}" data-end-minute="${event.end}" data-tooltip-title="${esc(tooltipTitle)}" data-tooltip-line="${esc(tooltipTime)}" data-tooltip-extra="${esc(tooltipRoom)}" aria-label="${esc(accessibleDetails)}" tabindex="0">${esc(label)}</div>`;
     }).join('');
 
     let busBar='';
@@ -2420,15 +2413,21 @@ function renderCourseTimeline(){
       if(bus.pickupMinutes!==null&&bus.arrivalMinutes!==null&&bus.arrivalMinutes>bus.pickupMinutes){
         const busLeft=position(bus.pickupMinutes);
         const busWidth=Math.max(0,position(bus.arrivalMinutes)-busLeft);
-        const busDetails=`${selectedRoute.name} · ${selectedStop}: pickup ${bus.pickupTime} → approximate arrival at NSU ${bus.arrivalTime}`;
-        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:8px" data-tooltip="${esc(busDetails)}" aria-label="${esc(busDetails)}" tabindex="0"><span>BUS</span></div>`;
+        const busTitle='Bus pickup';
+        const busLine=`${selectedRoute.name} · ${selectedStop}`;
+        const busExtra=`Pickup ${bus.pickupTime} · NSU arrival approx. ${bus.arrivalTime}`;
+        const busDetails=[busTitle,busLine,busExtra].join('. ');
+        busBar=`<div class="course-timeline-bus-event" style="left:${busLeft}%;width:${busWidth}%;top:8px" data-start-minute="${bus.pickupMinutes}" data-end-minute="${bus.arrivalMinutes}" data-tooltip-title="${esc(busTitle)}" data-tooltip-line="${esc(busLine)}" data-tooltip-extra="${esc(busExtra)}" aria-label="${esc(busDetails)}" tabindex="0"><span>BUS</span></div>`;
       }
       if(bus.returnMinutes!==null){
         const returnPosition=position(bus.returnMinutes);
         const returnEndPosition=position(bus.returnMinutes+60);
         const returnWidth=Math.max(0,returnEndPosition-returnPosition);
-        const returnDetails=`Return bus departs NSU at ${bus.returnTime}. The gradient spans one hour as a visual guide only; the supplied schedule does not list the arrival time at ${selectedStop}.`;
-        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:8px" data-tooltip="${esc(returnDetails)}" aria-label="${esc(returnDetails)}" tabindex="0">↩ ${esc(bus.returnTime)}</div>`;
+        const returnTitle='Return bus';
+        const returnLine=`Departs NSU ${bus.returnTime}`;
+        const returnExtra=`1-hour fade is a visual guide; arrival time at ${selectedStop} is not listed.`;
+        const returnDetails=[returnTitle,returnLine,returnExtra].join('. ');
+        returnMarker=`<div class="course-timeline-bus-return" style="left:${returnPosition}%;width:${returnWidth}%;top:8px" data-start-minute="${bus.returnMinutes}" data-tooltip-title="${esc(returnTitle)}" data-tooltip-line="${esc(returnLine)}" data-tooltip-extra="${esc(returnExtra)}" aria-label="${esc(returnDetails)}" tabindex="0">Return</div>`;
       }
     }
 
@@ -2438,7 +2437,7 @@ function renderCourseTimeline(){
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><span class="course-timeline-playhead-label"></span></div>`;
   if(empty)empty.hidden=advisingSelections.length>0;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
@@ -5519,6 +5518,65 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 </style>
 
 
+
+<style id="course-timeline-playhead-styles">
+  .course-timeline-playhead{
+    position:absolute;
+    top:52px;
+    bottom:8px;
+    width:2px;
+    z-index:8;
+    pointer-events:none;
+    background:#ffd34f;
+    box-shadow:0 0 0 1px rgba(255,211,79,.18),0 0 11px rgba(255,202,48,.72);
+    transform:translateX(-1px);
+  }
+  .course-timeline-playhead[hidden]{display:none!important;}
+  .course-timeline-playhead::before{
+    content:"";
+    position:absolute;
+    top:-4px;
+    left:50%;
+    width:9px;
+    height:9px;
+    border-radius:50%;
+    background:#ffe17b;
+    border:1px solid #b98200;
+    box-shadow:0 0 0 3px rgba(255,211,79,.18),0 1px 5px rgba(0,0,0,.25);
+    transform:translateX(-50%);
+  }
+  .course-timeline-playhead-label{
+    position:absolute;
+    left:50%;
+    top:var(--playhead-label-top,-28px);
+    transform:translate(-50%,-100%);
+    display:inline-block;
+    padding:4px 8px;
+    border:1px solid rgba(151,105,0,.55);
+    border-radius:7px;
+    background:#ffd34f;
+    color:#182432;
+    box-shadow:0 3px 10px rgba(0,0,0,.22);
+    font:850 11px/1.2 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+  }
+  .course-timeline-playhead.is-snapped{
+    width:2px;
+    background:#fff0a8;
+    box-shadow:0 0 0 1px rgba(255,240,168,.28),0 0 15px rgba(255,211,79,.95);
+  }
+  .course-timeline-playhead.is-snapped::before{
+    width:11px;
+    height:11px;
+    background:#fff3b5;
+    box-shadow:0 0 0 4px rgba(255,211,79,.25),0 0 12px rgba(255,211,79,.85);
+  }
+  @media(prefers-reduced-motion:reduce){
+    .course-timeline-playhead{transition:none;}
+  }
+</style>
+
 <script id="course-timeline-tooltip-script">
 (function initCourseTimelineTooltips(){
   const selector='.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return';
@@ -5574,11 +5632,24 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   }
 
   function showTooltip(target){
-    const message=target.getAttribute('data-tooltip');
-    if(!message)return;
+    const structured=[
+      target.getAttribute('data-tooltip-title'),
+      target.getAttribute('data-tooltip-line'),
+      target.getAttribute('data-tooltip-extra')
+    ].filter(Boolean);
+    const fallback=target.getAttribute('data-tooltip');
+    const lines=structured.length?structured:(fallback?[fallback]:[]);
+    if(!lines.length)return;
     if(activeTarget&&activeTarget!==target)activeTarget.removeAttribute('aria-describedby');
     activeTarget=target;
-    tooltip.textContent=message;
+    tooltip.replaceChildren();
+    lines.forEach((message,index)=>{
+      const line=document.createElement('span');
+      line.className=index===0?'course-timeline-tooltip-title':
+        (index===lines.length-1&&lines.length>2?'course-timeline-tooltip-muted':'course-timeline-tooltip-line');
+      line.textContent=message;
+      tooltip.appendChild(line);
+    });
     tooltip.setAttribute('aria-hidden','false');
     tooltip.classList.add('is-visible');
     target.setAttribute('aria-describedby',tooltip.id);
@@ -5592,6 +5663,82 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     tooltip.classList.remove('is-visible','is-below');
     tooltip.setAttribute('aria-hidden','true');
   }
+
+  // Video-editor-style playhead: tracks the pointer and magnetically snaps
+  // to the start/end of nearby course and bus events.
+  const timelineGrid=document.getElementById('courseTimelineGrid');
+  const snapDistance=12;
+  function hidePlayhead(){
+    const playhead=timelineGrid?.querySelector('.course-timeline-playhead');
+    if(playhead)playhead.hidden=true;
+  }
+  function formatPlayheadTime(minutes){
+    const minute=Math.max(0,Math.round(minutes));
+    const hour24=Math.floor(minute/60),minutePart=minute%60;
+    const suffix=hour24>=12?'PM':'AM';
+    const hour12=hour24%12||12;
+    return `${String(hour12).padStart(2,'0')}:${String(minutePart).padStart(2,'0')} ${suffix}`;
+  }
+  function updatePlayhead(event){
+    if(!timelineGrid)return;
+    if(event.pointerType==='touch'){hidePlayhead();return;}
+    const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
+    if(!track||!timelineGrid.contains(track)){hidePlayhead();return;}
+    const playhead=timelineGrid.querySelector('.course-timeline-playhead');
+    const label=playhead?.querySelector('.course-timeline-playhead-label');
+    if(!playhead||!label){hidePlayhead();return;}
+
+    const trackRect=track.getBoundingClientRect();
+    const gridRect=timelineGrid.getBoundingClientRect();
+    const trackWidth=trackRect.width;
+    if(!trackWidth){hidePlayhead();return;}
+
+    let pointerX=event.clientX;
+    let snappedMinute=null;
+    let nearestDistance=snapDistance+0.01;
+    const markers=timelineGrid.querySelectorAll('.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return');
+    markers.forEach(marker=>{
+      const rect=marker.getBoundingClientRect();
+      const startMinute=Number(marker.dataset.startMinute);
+      const endMinute=Number(marker.dataset.endMinute);
+      const edges=[];
+      if(Number.isFinite(startMinute))edges.push({x:rect.left,minute:startMinute});
+      if(Number.isFinite(endMinute))edges.push({x:rect.right,minute:endMinute});
+      edges.forEach(edge=>{
+        const distance=Math.abs(event.clientX-edge.x);
+        if(distance<nearestDistance){
+          nearestDistance=distance;
+          pointerX=edge.x;
+          snappedMinute=edge.minute;
+        }
+      });
+    });
+
+    const localX=Math.max(0,Math.min(trackWidth,pointerX-trackRect.left));
+    const start=Number(timelineGrid.dataset.timelineStart);
+    const end=Number(timelineGrid.dataset.timelineEnd);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){hidePlayhead();return;}
+    const minute=snappedMinute===null
+      ?Math.round(start+(localX/trackWidth)*(end-start))
+      :snappedMinute;
+    const lineX=trackRect.left+localX-gridRect.left;
+    playhead.style.left=`${lineX}px`;
+
+    const gridHeight=gridRect.height;
+    const playheadTop=52;
+    const labelTop=Math.max(-42,Math.min(gridHeight-playheadTop-24,event.clientY-gridRect.top-playheadTop-10));
+    playhead.style.setProperty('--playhead-label-top',`${labelTop}px`);
+    label.textContent=formatPlayheadTime(minute);
+    playhead.classList.toggle('is-snapped',snappedMinute!==null);
+    playhead.hidden=false;
+  }
+
+  if(timelineGrid){
+    timelineGrid.addEventListener('pointermove',updatePlayhead,{passive:true});
+    timelineGrid.addEventListener('pointerleave',hidePlayhead,{passive:true});
+  }
+  window.addEventListener('blur',hidePlayhead);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hidePlayhead();});
 
   document.addEventListener('pointerover',event=>{
     if(event.pointerType==='touch')return;
