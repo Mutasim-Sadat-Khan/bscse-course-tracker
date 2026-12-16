@@ -2389,7 +2389,7 @@ function renderOfferedSections(course,animateExpand=false){
   const normalizeTime=value=>String(value??'').replace(/\s+/g,' ').trim().toUpperCase();
   const countLabel=`${rows.length} section${rows.length===1?'':'s'}${paired?' · lecture + lab':''}`;
   const title=paired?`${code} + ${labCode}`:code;
-  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(title)} <span>${countLabel}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Favourite</th><th>Time</th><th>Choose</th></tr></thead><tbody>${rows.map((row,rowIndex)=>{
+  return `<tr class="plan-offered-detail"><td colspan="5"><div class="plan-offered-wrap${animateExpand?' plan-offered-opening':''}"><div class="plan-offered-title">Spring 2027 offered sections · ${esc(title)} <span>${countLabel}</span></div><div class="plan-offered-scroll"><table class="plan-offered-table"><thead><tr><th>Section</th><th>Faculty</th><th>Time</th><th>Favourite</th><th>Choose</th></tr></thead><tbody>${rows.map((row,rowIndex)=>{
     const section=String(row.Section??'').trim();
     const rowTime=String(row.Time??'');
     const labRow=paired?labBySection.get(section):null;
@@ -2414,7 +2414,7 @@ function renderOfferedSections(course,animateExpand=false){
     const rowClass=[isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'',rowShade].filter(Boolean).join(' ');
     const button=`<button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button>`;
     const favouriteButton=favouriteSectionButtonMarkup(code,section);
-    const lectureRow=`<tr class="${rowClass}" title="${esc(isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td>${paired?`<td rowspan="2" class="plan-favourite-cell">${favouriteButton}</td>`:`<td class="plan-favourite-cell">${favouriteButton}</td>`}<td>${esc(rowTime)}</td>${paired?'':`<td>${button}</td>`}</tr>`;
+    const lectureRow=`<tr class="${rowClass}" title="${esc(isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td>${paired?`<td rowspan="2" class="plan-favourite-cell">${favouriteButton}</td>`:`<td class="plan-favourite-cell">${favouriteButton}</td>`}${paired?'':`<td>${button}</td>`}</tr>`;
     if(!paired)return lectureRow;
     const labRowHtml=`<tr class="${rowClass} plan-offered-lab-row" title="${esc(`${labCode} lab section ${section}`)}"><td>${esc(section)} <span class="plan-lab-label">(lab)</span></td><td>${esc(labRow.Faculty)}</td><td>${esc(labTime)}</td></tr>`;
     return `${lectureRow.replace('</tr>','')}<td rowspan="2" class="plan-offered-pair-action">${button}</td></tr>${labRowHtml}`;
@@ -6154,6 +6154,33 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   #planTable .plan-offered-table th:nth-child(5),#planTable .plan-offered-table td:nth-child(5){width:16%!important;}
   #planTable .plan-offered-table .section-favourite-toggle{width:26px!important;height:26px!important;min-width:26px!important;font-size:21px!important;}
   #planTable .plan-offered-table td.plan-favourite-cell{padding-left:1px!important;padding-right:1px!important;}
+}
+</style>
+
+
+<style id="pre-advising-favourite-column-mobile-fit">
+/* Keep the favourite control immediately before Choose, without stealing width from Time. */
+#planTable .plan-offered-table{width:100%!important;min-width:0!important;table-layout:fixed!important;}
+#planTable .plan-offered-table th:nth-child(1),#planTable .plan-offered-table td:nth-child(1){width:13%!important;}
+#planTable .plan-offered-table th:nth-child(2),#planTable .plan-offered-table td:nth-child(2){width:18%!important;}
+#planTable .plan-offered-table th:nth-child(3),#planTable .plan-offered-table td:nth-child(3){width:39%!important;text-align:left!important;font-variant-numeric:tabular-nums!important;}
+#planTable .plan-offered-table th:nth-child(4),#planTable .plan-offered-table td:nth-child(4){width:13%!important;text-align:center!important;}
+#planTable .plan-offered-table th:nth-child(5),#planTable .plan-offered-table td:nth-child(5){width:17%!important;text-align:center!important;}
+#planTable .plan-offered-table td.plan-favourite-cell{padding-left:2px!important;padding-right:2px!important;white-space:nowrap!important;}
+@media screen and (max-width:700px){
+  #planTable .plan-offered-wrap{padding:9px 6px!important;}
+  #planTable .plan-offered-scroll{width:100%!important;overflow:hidden!important;}
+  #planTable .plan-offered-table{font-size:clamp(9px,2.7vw,11px)!important;}
+  #planTable .plan-offered-table th,#planTable .plan-offered-table td{padding:7px 3px!important;line-height:1.3!important;overflow-wrap:break-word!important;word-break:normal!important;}
+  #planTable .plan-offered-table th:nth-child(1),#planTable .plan-offered-table td:nth-child(1){width:12%!important;}
+  #planTable .plan-offered-table th:nth-child(2),#planTable .plan-offered-table td:nth-child(2){width:16%!important;}
+  #planTable .plan-offered-table th:nth-child(3),#planTable .plan-offered-table td:nth-child(3){width:38%!important;}
+  #planTable .plan-offered-table th:nth-child(4),#planTable .plan-offered-table td:nth-child(4){width:16%!important;}
+  #planTable .plan-offered-table th:nth-child(5),#planTable .plan-offered-table td:nth-child(5){width:18%!important;}
+  #planTable .plan-offered-table th:nth-child(4){white-space:normal!important;}
+  #planTable .plan-offered-table .section-favourite-toggle{width:24px!important;height:28px!important;min-width:24px!important;font-size:21px!important;}
+  #planTable .plan-offered-table .offered-select-btn{width:27px!important;height:27px!important;min-width:27px!important;}
+  #planTable .plan-offered-table td.plan-favourite-cell{padding-left:0!important;padding-right:0!important;}
 }
 </style>
 
