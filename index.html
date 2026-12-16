@@ -1413,7 +1413,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-legend{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:750;}
   .course-timeline-legend-swatch{width:20px;height:10px;border-radius:4px;background:linear-gradient(135deg,#168452,#36b879);box-shadow:0 1px 4px rgba(18,110,69,.2);}
   .course-timeline-range{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid #c8e5d3;border-radius:999px;background:#edf7f0;color:#176440;font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;}
-  .course-timeline-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--light);overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:pan-x pan-y;}
+  .course-timeline-scroll{width:100%;overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);border-radius:12px;background:var(--light);overscroll-behavior-x:contain;overscroll-behavior-y:none;scrollbar-width:thin;touch-action:pan-x pan-y;}
   .course-timeline-grid{position:relative;min-width:1080px;padding:0 12px 8px;}
   .course-timeline-axis-row,.course-timeline-day-row{display:grid;grid-template-columns:116px minmax(0,1fr);}
   .course-timeline-axis-row{height:52px;border-bottom:1px solid var(--line);}
@@ -1458,7 +1458,9 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     .course-timeline-section{padding:0 10px 12px;}
     .course-timeline-section>.course-timeline-export-actions{margin-top:12px;}
     .course-timeline-section>.major-section-heading{margin:0 -10px 12px;}
-    .course-timeline-grid{min-width:1030px;padding:0 8px 7px;}
+    /* Extra bottom breathing room houses the single mobile scrub handle. */
+    .course-timeline-grid{min-width:1030px;padding:0 8px 24px;}
+    .course-timeline-scroll{overflow-y:hidden!important;max-height:none!important;height:auto!important;}
     .course-timeline-axis-row,.course-timeline-day-row{grid-template-columns:102px minmax(0,1fr);}
     .course-timeline-day-label{padding:5px 8px;font-size:11px;}
     .course-timeline-axis-label{padding:0 8px;}
@@ -1610,6 +1612,15 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
 </style>
 
+
+<style id="course-timeline-no-vertical-scroll-fix">
+  .course-timeline-scroll{overflow-y:hidden!important;max-height:none!important;height:auto!important;}
+  @media(max-width:800px){
+    .course-timeline-grid{padding-bottom:24px!important;}
+    .course-timeline-playhead{bottom:24px!important;}
+    .course-timeline-playhead-handle:not(.is-bottom){display:none!important;}
+  }
+</style>
 </head>
 <body>
 <main>
@@ -2509,7 +2520,7 @@ function renderCourseTimeline(){
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle" role="slider" aria-label="Move timeline time marker from top" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><button type="button" class="course-timeline-playhead-handle is-bottom" role="slider" aria-label="Move timeline time marker from bottom" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle is-bottom" role="slider" aria-label="Move timeline time marker" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
   if(empty)empty.hidden=advisingSelections.length>0;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
@@ -5636,6 +5647,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   /* Mobile-only scrub handle: drag this thumb to move the time marker. */
   .course-timeline-playhead-handle{display:none;}
   @media(max-width:800px){
+    .course-timeline-playhead{bottom:24px;}
     .course-timeline-playhead::before{display:none;}
     .course-timeline-playhead-handle{
       display:block;
