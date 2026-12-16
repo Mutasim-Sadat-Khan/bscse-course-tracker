@@ -5648,7 +5648,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       min-width:30px;
       margin:0;
       padding:0!important;
-      transform:translateX(-50%);
+      transform:translateX(-50%)!important;
       border:0!important;
       border-radius:50%;
       outline-offset:3px;
@@ -5668,6 +5668,9 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       border-radius:50%;
       background:#ffe17b;
       box-shadow:0 0 0 4px rgba(255,211,79,.24),0 2px 7px rgba(0,0,0,.28),0 0 13px rgba(255,211,79,.62);
+    }
+    .course-timeline-playhead-handle:active{
+      transform:translateX(-50%)!important;
     }
     .course-timeline-playhead-handle:active::before{
       inset:6px;
@@ -5708,6 +5711,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   let touchTapStart=null;
   let activeScrubPointerId=null;
   let activeScrubHandle=null;
+  let activeScrubPointerOffsetX=0;
   let lastTouchActivationTarget=null;
   let lastTouchActivationAt=0;
 
@@ -5872,12 +5876,15 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     timelineGrid.addEventListener('pointermove',event=>{
       if(activeScrubPointerId===event.pointerId){
         const gridRect=timelineGrid.getBoundingClientRect();
-        updatePlayheadAt(event.clientX,gridRect.top+92,referenceTrack(),'touch');
+        updatePlayheadAt(event.clientX-activeScrubPointerOffsetX,gridRect.top+92,referenceTrack(),'touch');
         return;
       }
       if(event.pointerType==='touch')return;
-      // The marker itself owns the click target; do not draw the playhead over it.
-      if(findTarget(event.target)){hidePlayhead();return;}
+      // Keep the playhead visible while merely hovering over an event.
+      // Suppress it only while the pointer remains over the event whose
+      // click-open tooltip is currently active.
+      const hoveredTarget=findTarget(event.target);
+      if(activeTarget&&hoveredTarget===activeTarget){hidePlayhead();return;}
       updatePlayhead(event);
     },{passive:true});
 
@@ -5887,9 +5894,13 @@ byId('busStopSelect')?.addEventListener('change',event=>{
         event.preventDefault();
         activeScrubPointerId=event.pointerId;
         activeScrubHandle=handle;
+        const playhead=handle.closest('.course-timeline-playhead');
+        const playheadRect=playhead?.getBoundingClientRect();
+        // Preserve the exact point at which the thumb was grabbed. This
+        // prevents the slider knob from jumping ahead of the yellow line.
+        activeScrubPointerOffsetX=playheadRect
+          ?event.clientX-(playheadRect.left+playheadRect.width/2):0;
         try{handle.setPointerCapture(event.pointerId);}catch(_){ }
-        const gridRect=timelineGrid.getBoundingClientRect();
-        updatePlayheadAt(event.clientX,gridRect.top+92,referenceTrack(),event.pointerType||'touch');
         hideTooltip();
         return;
       }
@@ -5903,6 +5914,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       if(activeScrubPointerId===event.pointerId){
         activeScrubPointerId=null;
         activeScrubHandle=null;
+        activeScrubPointerOffsetX=0;
         return;
       }
       if(event.pointerType!=='touch'||!touchTapStart||touchTapStart.pointerId!==event.pointerId)return;
@@ -5927,7 +5939,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     },{passive:true});
 
     timelineGrid.addEventListener('pointercancel',event=>{
-      if(activeScrubPointerId===event.pointerId){activeScrubPointerId=null;activeScrubHandle=null;}
+      if(activeScrubPointerId===event.pointerId){activeScrubPointerId=null;activeScrubHandle=null;activeScrubPointerOffsetX=0;}
       if(event.pointerType==='touch'&&touchTapStart?.pointerId===event.pointerId)touchTapStart=null;
     },{passive:true});
 
@@ -5945,11 +5957,20 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     if(event.pointerType==='touch')return;
     if(target){
       if(event.detail===0){showTooltip(target);return;} // keyboard activation
-      if(activeTarget===target)hideTooltip();
-      else showTooltip(target);
-      hidePlayhead();
+      if(activeTarget===target){
+        hideTooltip();
+        const track=target.closest('.course-timeline-track');
+        if(track)updatePlayheadAt(event.clientX,event.clientY,track,'mouse');
+      }else{
+        showTooltip(target);
+        // The clicked event owns the open tooltip, so hide the line while
+        // the pointer remains on that same event (not on hover alone).
+        hidePlayhead();
+      }
     }else if(!tooltip.contains(event.target)){
       hideTooltip();
+      const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
+      if(track)updatePlayheadAt(event.clientX,event.clientY,track,'mouse');
     }
   });
 
@@ -5959,6 +5980,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       touchTapStart=null;
       activeScrubPointerId=null;
       activeScrubHandle=null;
+      activeScrubPointerOffsetX=0;
       hidePlayhead();
       hideTooltip();
     }
@@ -5999,11 +6021,12 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   window.addEventListener('blur',()=>{
     activeScrubPointerId=null;
     activeScrubHandle=null;
+    activeScrubPointerOffsetX=0;
     hidePlayhead();
     hideTooltip();
   });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){activeScrubPointerId=null;activeScrubHandle=null;hidePlayhead();hideTooltip();}
+    if(document.hidden){activeScrubPointerId=null;activeScrubHandle=null;activeScrubPointerOffsetX=0;hidePlayhead();hideTooltip();}
   });
 })();
 </script>
