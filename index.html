@@ -2090,23 +2090,43 @@ function updatePlusButtons(){
   });
 }
 const spring2027OfferedRows=(()=>{try{return JSON.parse(byId('spring2027-offered-data')?.textContent||'[]')}catch(_){return []}})();
+// Match against the actual catalogue codes instead of assuming every code has
+// the same three-digit format. This also supports cross-listed catalogue codes.
+const spring2027OfferedCodePatterns=[...new Set(spring2027OfferedRows.map(row=>String(row.Course??'').replace(/\s+/g,'').toUpperCase()).filter(Boolean))]
+  .map(code=>{
+    const pattern=code
+      .replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+      .replace(/([A-Z]+)(\d+)/g,'$1\\s*$2')
+      .replace(/\//g,'\\s*\\/\\s*');
+    return {code,pattern:new RegExp(`(^|[^A-Z0-9])(${pattern})(?=$|[^A-Z0-9])`,'i')};
+  });
+const spring2027OfferedCodeSet=new Set(spring2027OfferedCodePatterns.map(item=>item.code));
 const expandedPreAdvCourses=new Set();
 function offeredCodeForCourse(course){
+  // Elective and Open Elect rows store a generic curriculum label (ELECT1,
+  // ELECT2, OPEN ELECT). Their selected course code lives in displayCourseName().
+  const curriculumLabel=String(course?.course??'').trim();
+  const displayLabel=String(displayCourseName(course)||curriculumLabel).trim();
+  const label=[displayLabel,curriculumLabel].filter(Boolean).join(' | ');
   // Curriculum lab rows are distinct catalogue courses (e.g. PHY107L).
-  // Detect labs by stable curriculum ID as well as the visible course label.
-  const label=String(course?.course||displayCourseName(course)||'').trim();
-  const match=label.match(/\b([A-Z]{2,4})\s*(\d{3}[A-Z]?)\b/i);
-  if(!match)return '';
-  const base=(match[1]+match[2]).replace(/\s+/g,'').toUpperCase();
-  const normalizeCode=value=>String(value??'').replace(/\s+/g,'').toUpperCase();
-  const offeredCodes=new Set(spring2027OfferedRows.map(row=>normalizeCode(row.Course)));
-  const isLab=/_lab$/i.test(String(course?.id||'')) || /\bLAB\b/i.test(label);
-  const labCode=base.endsWith('L')?base:base+'L';
+  // Detect labs by stable curriculum ID and the original curriculum label.
+  const isLab=/_lab$/i.test(String(course?.id||'')) || /\bLAB\b/i.test(curriculumLabel);
+  const candidates=[];
+  for(const entry of spring2027OfferedCodePatterns){
+    const match=entry.pattern.exec(label);
+    if(match)candidates.push({code:entry.code,index:match.index+match[1].length});
+  }
+  candidates.sort((a,b)=>a.index-b.index || b.code.length-a.code.length);
+  const base=candidates[0]?.code||'';
+  if(!base)return '';
 
   // Never show lecture sections for a lab. If its distinct lab catalogue
   // entry is absent, show no sections rather than silently using the lecture.
-  if(isLab)return offeredCodes.has(labCode)?labCode:'';
-  return offeredCodes.has(base)?base:'';
+  if(isLab){
+    const labCode=base.endsWith('L')?base:base+'L';
+    return spring2027OfferedCodeSet.has(labCode)?labCode:'';
+  }
+  return base;
 }
 function pairedLabCodeForCourse(course,lectureCode=offeredCodeForCourse(course)){
   const label=String(course?.course||displayCourseName(course)||'');
