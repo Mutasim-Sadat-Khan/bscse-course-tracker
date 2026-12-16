@@ -2509,7 +2509,7 @@ function renderCourseTimeline(){
     </div>`;
   }).join('');
 
-  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><span class="course-timeline-playhead-label"></span></div>`;
+  grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle" role="slider" aria-label="Move timeline time marker" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
   if(empty)empty.hidden=advisingSelections.length>0;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
@@ -5633,6 +5633,49 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     font-variant-numeric:tabular-nums;
     white-space:nowrap;
   }
+  /* Mobile-only scrub handle: drag this thumb to move the time marker. */
+  .course-timeline-playhead-handle{display:none;}
+  @media(max-width:800px){
+    .course-timeline-playhead::before{display:none;}
+    .course-timeline-playhead-handle{
+      display:block;
+      position:absolute;
+      top:-15px;
+      left:50%;
+      z-index:12;
+      width:30px;
+      height:30px;
+      min-width:30px;
+      margin:0;
+      padding:0!important;
+      transform:translateX(-50%);
+      border:0!important;
+      border-radius:50%;
+      outline-offset:3px;
+      background:transparent!important;
+      box-shadow:none!important;
+      color:transparent!important;
+      cursor:ew-resize;
+      touch-action:none;
+      pointer-events:auto;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .course-timeline-playhead-handle::before{
+      content:"";
+      position:absolute;
+      inset:8px;
+      border:2px solid #8d6500;
+      border-radius:50%;
+      background:#ffe17b;
+      box-shadow:0 0 0 4px rgba(255,211,79,.24),0 2px 7px rgba(0,0,0,.28),0 0 13px rgba(255,211,79,.62);
+    }
+    .course-timeline-playhead-handle:active::before{
+      inset:6px;
+      background:#fff0a8;
+      box-shadow:0 0 0 5px rgba(255,211,79,.30),0 2px 8px rgba(0,0,0,.3),0 0 16px rgba(255,211,79,.8);
+    }
+    .course-timeline-playhead-handle:focus-visible{outline:2px solid #fff0a8;}
+  }
   .course-timeline-playhead.is-snapped{
     width:2px;
     background:#fff0a8;
@@ -5659,57 +5702,27 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   tooltip.setAttribute('aria-hidden','true');
   document.body.appendChild(tooltip);
 
+  const timelineGrid=document.getElementById('courseTimelineGrid');
   let activeTarget=null;
   let positionFrame=0;
-  let activeTouchPointerId=null;
   let touchTapStart=null;
+  let activeScrubPointerId=null;
+  let activeScrubHandle=null;
+  let lastTouchActivationTarget=null;
+  let lastTouchActivationAt=0;
 
   function findTarget(node){
     return node instanceof Element?node.closest(selector):null;
   }
-
-  // Keep the time badge clear of the tooltip. The playhead itself remains at
-  // the exact pointer time; only its small yellow badge moves to the top/bottom.
-  function resetPlayheadLabelPosition(){
-    const playhead=timelineGrid?.querySelector('.course-timeline-playhead');
-    if(!playhead)return;
-    const natural=playhead.style.getPropertyValue('--playhead-label-natural-top');
-    if(natural)playhead.style.setProperty('--playhead-label-top',natural);
+  function referenceTrack(){
+    return timelineGrid?.querySelector('.course-timeline-track')||null;
   }
-
-  function adjustPlayheadLabelForTooltip(){
-    if(!activeTarget||!tooltip.classList.contains('is-visible')){
-      resetPlayheadLabelPosition();
-      return;
-    }
-    const playhead=timelineGrid?.querySelector('.course-timeline-playhead:not([hidden])');
-    const label=playhead?.querySelector('.course-timeline-playhead-label');
-    if(!playhead||!label)return;
-
-    const natural=playhead.style.getPropertyValue('--playhead-label-natural-top');
-    if(!natural)return;
-    playhead.style.setProperty('--playhead-label-top',natural);
-
-    const badge=label.getBoundingClientRect();
-    const card=tooltip.getBoundingClientRect();
-    const overlaps=(a,b,pad=7)=>a.right>b.left-pad&&a.left<b.right+pad&&a.bottom>b.top-pad&&a.top<b.bottom+pad;
-    if(!overlaps(badge,card))return;
-
-    const grid=timelineGrid.getBoundingClientRect();
-    const line=playhead.getBoundingClientRect();
-    const height=badge.height;
-    const centerX=line.left+line.width/2;
-    const topSlot=34; // safely below the hour-axis header
-    const bottomSlot=Math.max(topSlot,grid.height-52-14);
-    const candidates=[topSlot,bottomSlot].map(value=>{
-      const bottom=grid.top+52+value;
-      const rect={left:centerX-badge.width/2,right:centerX+badge.width/2,top:bottom-height,bottom};
-      const overlapX=Math.max(0,Math.min(rect.right,card.right+7)-Math.max(rect.left,card.left-7));
-      const overlapY=Math.max(0,Math.min(rect.bottom,card.bottom+7)-Math.max(rect.top,card.top-7));
-      return {value,area:overlapX*overlapY,distance:Math.abs(value-Number.parseFloat(natural)||0)};
-    }).sort((a,b)=>a.area-b.area||a.distance-b.distance);
-
-    playhead.style.setProperty('--playhead-label-top',`${candidates[0].value}px`);
+  function formatPlayheadTime(minutes){
+    const minute=Math.max(0,Math.round(minutes));
+    const hour24=Math.floor(minute/60),minutePart=minute%60;
+    const suffix=hour24>=12?'PM':'AM';
+    const hour12=hour24%12||12;
+    return `${String(hour12).padStart(2,'0')}:${String(minutePart).padStart(2,'0')} ${suffix}`;
   }
 
   function positionTooltip(){
@@ -5722,38 +5735,23 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     const gap=12;
     const viewportWidth=document.documentElement.clientWidth;
     const viewportHeight=document.documentElement.clientHeight;
-
-    // Start centered over the hovered course/bus marker.
     tooltip.style.maxWidth='';
     tooltip.style.minWidth='';
-    let tip=tooltip.getBoundingClientRect();
+    const tip=tooltip.getBoundingClientRect();
     const center=rect.left+rect.width/2;
-    let left=Math.max(margin,Math.min(center-tip.width/2,viewportWidth-tip.width-margin));
-    left=Math.max(margin,Math.min(left,viewportWidth-tip.width-margin));
+    const left=Math.max(margin,Math.min(center-tip.width/2,viewportWidth-tip.width-margin));
     let top=rect.top-tip.height-gap;
     let below=false;
-    if(top<margin){
-      top=rect.bottom+gap;
-      below=true;
-    }
+    if(top<margin){top=rect.bottom+gap;below=true;}
     if(top+tip.height>viewportHeight-margin){
-      if(rect.top-tip.height-gap>=margin){
-        top=rect.top-tip.height-gap;
-        below=false;
-      }else{
-        top=Math.max(margin,viewportHeight-tip.height-margin);
-      }
+      if(rect.top-tip.height-gap>=margin){top=rect.top-tip.height-gap;below=false;}
+      else top=Math.max(margin,viewportHeight-tip.height-margin);
     }
-
     tooltip.classList.toggle('is-below',below);
     tooltip.classList.remove('is-offset-right','is-offset-left');
-    const arrowX=Math.max(16,Math.min(tip.width-16,center-left));
-    tooltip.style.setProperty('--tooltip-arrow-x',`${arrowX}px`);
+    tooltip.style.setProperty('--tooltip-arrow-x',`${Math.max(16,Math.min(tip.width-16,center-left))}px`);
     tooltip.style.left=`${left}px`;
     tooltip.style.top=`${top}px`;
-    // Leave the tooltip anchored to the course/bus. Move only the yellow
-    // time badge to the opposite clear edge of the timetable when needed.
-    adjustPlayheadLabelForTooltip();
   }
 
   function schedulePosition(){
@@ -5794,48 +5792,30 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     tooltip.style.maxWidth='';
     tooltip.style.minWidth='';
     tooltip.setAttribute('aria-hidden','true');
-    resetPlayheadLabelPosition();
   }
 
-  // Video-editor-style playhead. Mouse/pen hover tracks continuously; on
-  // phones and tablets, a tap places it and a touch-drag moves it where the
-  // browser permits, while native horizontal scrolling remains available.
-  const timelineGrid=document.getElementById('courseTimelineGrid');
   function hidePlayhead(){
     const playhead=timelineGrid?.querySelector('.course-timeline-playhead');
     if(playhead)playhead.hidden=true;
-    if(activeTarget)schedulePosition();
   }
-  function formatPlayheadTime(minutes){
-    const minute=Math.max(0,Math.round(minutes));
-    const hour24=Math.floor(minute/60),minutePart=minute%60;
-    const suffix=hour24>=12?'PM':'AM';
-    const hour12=hour24%12||12;
-    return `${String(hour12).padStart(2,'0')}:${String(minutePart).padStart(2,'0')} ${suffix}`;
-  }
-  function updatePlayhead(event){
-    if(!timelineGrid)return;
-    const isTouch=event.pointerType==='touch';
-    if(isTouch&&activeTouchPointerId!==event.pointerId)return;
-    const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
-    if(!track||!timelineGrid.contains(track)){
-      if(!isTouch)hidePlayhead();
-      return;
-    }
+
+  function updatePlayheadAt(clientX,clientY,track,pointerType='mouse'){
+    if(!timelineGrid||!track)return null;
     const playhead=timelineGrid.querySelector('.course-timeline-playhead');
     const label=playhead?.querySelector('.course-timeline-playhead-label');
-    if(!playhead||!label){hidePlayhead();return;}
+    const handle=playhead?.querySelector('.course-timeline-playhead-handle');
+    if(!playhead||!label)return null;
 
     const trackRect=track.getBoundingClientRect();
     const gridRect=timelineGrid.getBoundingClientRect();
     const trackWidth=trackRect.width;
-    if(!trackWidth){hidePlayhead();return;}
+    if(!trackWidth)return null;
 
-    let pointerX=event.clientX;
+    let pointerX=Math.max(trackRect.left,Math.min(trackRect.right,clientX));
     let snappedMinute=null;
-    const snapDistance=isTouch?20:12;
+    const snapDistance=pointerType==='touch'?20:12;
     let nearestDistance=snapDistance+0.01;
-    const markers=timelineGrid.querySelectorAll('.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return');
+    const markers=timelineGrid.querySelectorAll(selector);
     markers.forEach(marker=>{
       const markerRect=marker.getBoundingClientRect();
       const startMinute=Number(marker.dataset.startMinute);
@@ -5844,7 +5824,7 @@ byId('busStopSelect')?.addEventListener('change',event=>{
       if(Number.isFinite(startMinute))edges.push({x:markerRect.left,minute:startMinute});
       if(Number.isFinite(endMinute))edges.push({x:markerRect.right,minute:endMinute});
       edges.forEach(edge=>{
-        const distance=Math.abs(event.clientX-edge.x);
+        const distance=Math.abs(clientX-edge.x);
         if(distance<nearestDistance){
           nearestDistance=distance;
           pointerX=edge.x;
@@ -5856,114 +5836,174 @@ byId('busStopSelect')?.addEventListener('change',event=>{
     const localX=Math.max(0,Math.min(trackWidth,pointerX-trackRect.left));
     const start=Number(timelineGrid.dataset.timelineStart);
     const end=Number(timelineGrid.dataset.timelineEnd);
-    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){hidePlayhead();return;}
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return null;
     const minute=snappedMinute===null
       ?Math.round(start+(localX/trackWidth)*(end-start))
       :snappedMinute;
     const lineX=trackRect.left+localX-gridRect.left;
     playhead.style.left=`${lineX}px`;
 
-    const gridHeight=gridRect.height;
+    // Keep the time badge near the user's finger/mouse, but leave room for the
+    // mobile scrub handle at the top edge of the timeline.
     const playheadTop=52;
-    const labelTop=Math.max(-42,Math.min(gridHeight-playheadTop-24,event.clientY-gridRect.top-playheadTop-10));
+    const labelY=Number.isFinite(clientY)?clientY:gridRect.top+90;
+    const labelTop=Math.max(-42,Math.min(gridRect.height-playheadTop-24,labelY-gridRect.top-playheadTop-10));
     playhead.style.setProperty('--playhead-label-natural-top',`${labelTop}px`);
     playhead.style.setProperty('--playhead-label-top',`${labelTop}px`);
     label.textContent=formatPlayheadTime(minute);
     playhead.classList.toggle('is-snapped',snappedMinute!==null);
     playhead.hidden=false;
-    schedulePosition();
+    if(handle){
+      handle.setAttribute('aria-valuemin',String(start));
+      handle.setAttribute('aria-valuemax',String(end));
+      handle.setAttribute('aria-valuenow',String(minute));
+      handle.setAttribute('aria-valuetext',formatPlayheadTime(minute));
+    }
+    return minute;
+  }
+
+  function updatePlayhead(event){
+    const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
+    if(!track||!timelineGrid?.contains(track))return null;
+    return updatePlayheadAt(event.clientX,event.clientY,track,event.pointerType||'mouse');
   }
 
   if(timelineGrid){
     timelineGrid.addEventListener('pointermove',event=>{
-      // Touch movement is deliberately not used for scrubbing: horizontal
-      // swipes belong to the native timeline scroller. Desktop hover is live.
-      if(event.pointerType==='touch')return;
-      updatePlayhead(event);
-    },{passive:true});
-    timelineGrid.addEventListener('pointerdown',event=>{
-      if(event.pointerType!=='touch')return;
-      const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
-      if(!track||!timelineGrid.contains(track)){
-        touchTapStart=null;
+      if(activeScrubPointerId===event.pointerId){
+        const gridRect=timelineGrid.getBoundingClientRect();
+        updatePlayheadAt(event.clientX,gridRect.top+92,referenceTrack(),'touch');
         return;
       }
-      touchTapStart={
-        pointerId:event.pointerId,
-        startX:event.clientX,
-        startY:event.clientY,
-        target:event.target
-      };
+      if(event.pointerType==='touch')return;
+      // The marker itself owns the click target; do not draw the playhead over it.
+      if(findTarget(event.target)){hidePlayhead();return;}
+      updatePlayhead(event);
     },{passive:true});
+
+    timelineGrid.addEventListener('pointerdown',event=>{
+      const handle=event.target instanceof Element?event.target.closest('.course-timeline-playhead-handle'):null;
+      if(handle){
+        event.preventDefault();
+        activeScrubPointerId=event.pointerId;
+        activeScrubHandle=handle;
+        try{handle.setPointerCapture(event.pointerId);}catch(_){ }
+        const gridRect=timelineGrid.getBoundingClientRect();
+        updatePlayheadAt(event.clientX,gridRect.top+92,referenceTrack(),event.pointerType||'touch');
+        hideTooltip();
+        return;
+      }
+      if(event.pointerType!=='touch')return;
+      const track=event.target instanceof Element?event.target.closest('.course-timeline-track'):null;
+      if(!track||!timelineGrid.contains(track)){touchTapStart=null;return;}
+      touchTapStart={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,target:event.target};
+    },{passive:false});
+
     timelineGrid.addEventListener('pointerup',event=>{
+      if(activeScrubPointerId===event.pointerId){
+        activeScrubPointerId=null;
+        activeScrubHandle=null;
+        return;
+      }
       if(event.pointerType!=='touch'||!touchTapStart||touchTapStart.pointerId!==event.pointerId)return;
       const gesture=touchTapStart;
       touchTapStart=null;
       const moved=Math.hypot(event.clientX-gesture.startX,event.clientY-gesture.startY)>10;
-      // A horizontal/vertical gesture scrolls naturally; only a tap places the
-      // marker, so the playhead never fights the user's swipe on mobile.
+      // A swipe is left to native horizontal/vertical scrolling. A stationary
+      // tap either selects an event or places the playhead in empty space.
       if(moved)return;
-      activeTouchPointerId=event.pointerId;
-      updatePlayhead({
-        pointerType:'touch',
-        pointerId:event.pointerId,
-        clientX:event.clientX,
-        clientY:event.clientY,
-        target:gesture.target
-      });
-      activeTouchPointerId=null;
       const target=findTarget(gesture.target);
-      if(target)showTooltip(target);
-      else hideTooltip();
+      if(target){
+        hidePlayhead();
+        showTooltip(target);
+        lastTouchActivationTarget=target;
+        lastTouchActivationAt=Date.now();
+      }else{
+        hideTooltip();
+        updatePlayheadAt(event.clientX,event.clientY,gesture.target.closest('.course-timeline-track'),'touch');
+        lastTouchActivationTarget=null;
+        lastTouchActivationAt=Date.now();
+      }
     },{passive:true});
+
     timelineGrid.addEventListener('pointercancel',event=>{
+      if(activeScrubPointerId===event.pointerId){activeScrubPointerId=null;activeScrubHandle=null;}
       if(event.pointerType==='touch'&&touchTapStart?.pointerId===event.pointerId)touchTapStart=null;
-      if(event.pointerType==='touch'&&activeTouchPointerId===event.pointerId)activeTouchPointerId=null;
     },{passive:true});
+
     timelineGrid.addEventListener('pointerleave',event=>{
-      if(event.pointerType!=='touch')hidePlayhead();
+      if(event.pointerType!=='touch'&&activeScrubPointerId===null)hidePlayhead();
     },{passive:true});
   }
-  // A tap outside the timeline dismisses the mobile playhead and callout.
+
+  // Desktop: tooltips are click-to-open, not hover-to-open. Clicking elsewhere
+  // closes the card; clicking another event switches the card to that event.
+  document.addEventListener('click',event=>{
+    const target=findTarget(event.target);
+    const isRecentTouch=Date.now()-lastTouchActivationAt<800;
+    if(isRecentTouch)return;
+    if(event.pointerType==='touch')return;
+    if(target){
+      if(event.detail===0){showTooltip(target);return;} // keyboard activation
+      if(activeTarget===target)hideTooltip();
+      else showTooltip(target);
+      hidePlayhead();
+    }else if(!tooltip.contains(event.target)){
+      hideTooltip();
+    }
+  });
+
+  // Tapping outside the timetable dismisses the mobile playhead and tooltip.
   document.addEventListener('pointerdown',event=>{
     if(event.pointerType==='touch'&&timelineGrid&&!timelineGrid.contains(event.target)){
-      activeTouchPointerId=null;
       touchTapStart=null;
+      activeScrubPointerId=null;
+      activeScrubHandle=null;
       hidePlayhead();
       hideTooltip();
     }
   },{passive:true});
-  window.addEventListener('blur',()=>{activeTouchPointerId=null;hidePlayhead();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){activeTouchPointerId=null;hidePlayhead();}});
 
-  document.addEventListener('pointerover',event=>{
-    if(event.pointerType==='touch')return;
-    const target=findTarget(event.target);
-    if(target)showTooltip(target);
-  });
-
-  document.addEventListener('pointerout',event=>{
-    if(event.pointerType==='touch')return;
-    const from=findTarget(event.target);
-    const to=findTarget(event.relatedTarget);
-    if(from&&from===activeTarget&&to!==from)hideTooltip(from);
-  });
-
+  // Keyboard users can reveal the same tooltip by focusing an event and can
+  // dismiss it with Escape. :focus-visible avoids opening on mouse focus.
   document.addEventListener('focusin',event=>{
     const target=findTarget(event.target);
-    if(target)showTooltip(target);
+    if(target&&target.matches(':focus-visible'))showTooltip(target);
   });
-
   document.addEventListener('focusout',event=>{
     const from=findTarget(event.target);
     const to=findTarget(event.relatedTarget);
     if(from&&from===activeTarget&&to!==from)hideTooltip(from);
   });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')hideTooltip();
+    const handle=event.target instanceof Element?event.target.closest('.course-timeline-playhead-handle'):null;
+    if(!handle)return;
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    const track=referenceTrack();
+    if(!track)return;
+    const start=Number(timelineGrid.dataset.timelineStart);
+    const end=Number(timelineGrid.dataset.timelineEnd);
+    const current=Number(handle.getAttribute('aria-valuenow'))||start;
+    const step=event.shiftKey?30:5;
+    const next=event.key==='Home'?start:event.key==='End'?end:
+      Math.max(start,Math.min(end,current+(event.key==='ArrowRight'?step:-step)));
+    const rect=track.getBoundingClientRect();
+    const x=rect.left+((next-start)/(end-start))*rect.width;
+    updatePlayheadAt(x,timelineGrid.getBoundingClientRect().top+92,track,'touch');
+  });
 
   window.addEventListener('resize',schedulePosition,{passive:true});
   window.addEventListener('scroll',schedulePosition,{passive:true,capture:true});
+  window.addEventListener('blur',()=>{
+    activeScrubPointerId=null;
+    activeScrubHandle=null;
+    hidePlayhead();
+    hideTooltip();
+  });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)hideTooltip();
+    if(document.hidden){activeScrubPointerId=null;activeScrubHandle=null;hidePlayhead();hideTooltip();}
   });
 })();
 </script>
