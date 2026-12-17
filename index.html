@@ -1706,6 +1706,25 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .ambient-field,.motion-control {display:none}
 }
 </style>
+<style id="mobile-layout-fixes">
+
+@media screen {
+  /* Allow for the course map's own inline margins. */
+  main .toolbar-actions.section-export-actions {width:auto;min-width:0;box-sizing:border-box}
+}
+@media screen and (max-width:900px) {
+  main .toolbar-actions.section-export-actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;
+  }
+  main .toolbar-actions.section-export-actions > button {
+    width:100%;max-width:100%;min-width:0;margin:0;padding:10px 4px;min-height:44px;
+    font-size:clamp(11px,2.8vw,13px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;
+  }
+}
+@media screen and (max-width:359px){
+  main .toolbar-actions.section-export-actions {grid-template-columns:minmax(0,1fr)}
+}
+</style>
 </head>
 <body>
 <div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>

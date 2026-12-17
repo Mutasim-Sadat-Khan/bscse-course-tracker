@@ -254,7 +254,20 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
   #courseRows td:nth-child(6){letter-spacing:-.02em}
   #courseRows td:nth-child(2){letter-spacing:-.03em}
 }
-</style></head>
+</style><style id="mobile-layout-fixes">
+
+/* Keep the sort controls on a single uniform header surface in both themes. */
+#tableHead th button[data-sort] {
+  appearance:none;-webkit-appearance:none;background:transparent;border:0;box-shadow:none;
+  border-radius:0;color:inherit;font:inherit;padding:0;margin:0;text-shadow:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#tableHead th button[data-sort]:focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
+#tableHead th[aria-sort]:not([aria-sort="none"]){box-shadow:none;color:var(--ink)}
+#tableHead th[aria-sort]:not([aria-sort="none"]) .sort {opacity:1;color:var(--accent)}
+
+</style>
+</head>
 <body><div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
   <div class="topline">
