@@ -14,7 +14,7 @@
 <link href="./icons/icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="./icons/apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180"/>
 <meta content="NSU CSE and EEE 130-credit course tracker with Google sign-in, cloud/local auto-save, pre-advising, and PDF export." name="description"/>
-<title>NSU Online Course Tracker and Pre-Advising</title>
+<title>ECE Course Tracker</title>
 <style>
     :root { --ink:#162132; --muted:#627085; --line:#d4dae2; --light:#f4f7fb; --deep:#175c3c; --green:#def4e4; --green-border:#95d7ab; --shadow:0 5px 28px rgba(30,44,59,.075); }
     * {box-sizing:border-box}
@@ -1725,7 +1725,21 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   main .toolbar-actions.section-export-actions {grid-template-columns:minmax(0,1fr)}
 }
 </style>
-</head>
+<style id="tracker-cleanup">
+main .meter-caption {margin:18px 0 7px;align-items:baseline;flex-wrap:wrap;row-gap:3px}
+#progressTrack {margin-top:0}
+#saveGuide, #saveState:not(.error), #planMessage:empty {display:none!important}
+main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
+#courseTable tfoot #footerCompleted {
+  white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;
+  padding-inline:0!important;letter-spacing:0;font-variant-numeric:tabular-nums;
+}
+#suggestedCoursesPanel {padding-top:12px}
+@media screen and (max-width:650px){
+  main .meter-caption{font-size:clamp(10px,2.75vw,12px);gap:4px}
+  #courseTable tfoot #footerCompleted {font-size:clamp(13px,3.9vw,18px)!important}
+}
+</style></head>
 <body>
 <div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
@@ -1743,8 +1757,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 
 </div>
 </div>
-<h1 id="courseHeading">Online Course Tracker and Pre-Advising</h1>
-<p class="intro">Tick completed courses to track your credits and plan your next semester.</p>
+<h1 id="courseHeading">ECE Course Tracker</h1>
+<p class="intro">Plan your next semester!</p>
 <section aria-labelledby="departmentTitle" class="department-bar"><a aria-label="View Spring 2027 offered courses" class="offered-courses-link" href="./offered-courses.html" id="viewOfferedCourses">View Offered Courses</a>
 <div class="department-label-block">
 <h2 class="department-title" id="departmentTitle">Department</h2>
@@ -1789,8 +1803,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <div class="metric"><span class="label">Courses finished</span><strong id="completedCourses">0 / 48</strong></div>
 <div class="metric"><span class="label">Degree completed</span><strong id="percentage">0%</strong></div>
 </section>
-<div aria-label="Credit completion" aria-valuemax="130" aria-valuemin="0" aria-valuenow="0" class="meter" id="progressTrack" role="progressbar"><div id="progressFill"></div></div>
 <div class="meter-caption"><span>Credit progress · 130-credit curriculum</span><span id="progressSummary">0 of 130 credits</span></div>
+<div aria-label="Credit completion" aria-valuemax="130" aria-valuemin="0" aria-valuenow="0" class="meter" id="progressTrack" role="progressbar"><div id="progressFill"></div></div>
 <section aria-label="Saving and export options" class="toolbar">
 <div class="toolbar-actions">
 <button class="primary" id="connectBtn" type="button">🔗 Enable auto-save</button>
@@ -1815,7 +1829,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <colgroup><col style="width:8%"/><col style="width:43%"/><col style="width:6%"/><col style="width:11%"/><col style="width:9%"/><col style="width:16%"/><col style="width:7%"/></colgroup>
 <thead><tr><th scope="col">SEM.</th><th scope="col">COURSE</th><th scope="col">Cr.</th><th scope="col">COMPLETED</th><th scope="col">Cr/Sem.</th><th scope="col">PREREQUISITES</th><th scope="col">ADD COURSE</th></tr></thead>
 <tbody id="courseRows"></tbody>
-<tfoot><tr><td class="curriculum-total" colspan="2">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" title="Completed credits — sum of checked course credits">0</td><td class="footer-credit-label" colspan="4">← COMPLETED CREDITS</td></tr></tfoot>
+<tfoot><tr><td class="curriculum-total" colspan="2">TOTAL CREDITS IN CURRICULUM <strong>130</strong></td><td class="total-number" id="footerCompleted" colspan="2" title="Completed credits — sum of checked course credits">0</td><td class="footer-credit-label" colspan="3">← COMPLETED CREDITS</td></tr></tfoot>
 </table>
 </div>
 <div class="suggested-courses-panel" id="suggestedCoursesPanel" aria-labelledby="suggestedCoursesTitle">
@@ -1845,13 +1859,13 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   </div>
 <section aria-label="Pre-advising course selection" id="preadvising">
 <div class="section-head">
-<div><h2>Pre-Advising Course Selection</h2><p>Use the green + beside a course above to plan your next semester. Prerequisites must already be completed.</p></div>
+<div><h2>Pre-Advising Course Selection</h2></div>
 <div class="plan-limit" id="planLimitLabel">Maximum 14 credits</div>
 </div>
 <div class="plan-summary">
 <div class="plan-metric"><span id="planSelectedLabel">Selected</span> <strong id="plannedCredits">0 / 14</strong> credits</div>
 <div class="plan-metric">Credits available <strong id="availableCredits">14</strong></div>
-<span aria-live="polite" class="plan-message" id="planMessage" role="status">No courses added yet.</span>
+<span aria-live="polite" class="plan-message" id="planMessage" role="status"></span>
 </div>
 <div aria-label="Courses selected for pre-advising" class="table-shell" role="region" tabindex="0">
 <table class="plan-table" id="planTable">
@@ -2254,9 +2268,9 @@ function showDepartment(department) {
   Object.assign(openElectSelections,state.openElectSelections||{});
   byId('departmentSelect').value=activeDepartment;
   byId('curriculumEyebrow').textContent='NSU · ECE Curriculum · 130 Credits';
-  byId('courseHeading').textContent='Online Course Tracker and Pre-Advising';
-  document.title='ECE — Online Course Tracker and Pre-Advising';
-  byId('planMessage').textContent='Use + above to adjust your plan.';
+  byId('courseHeading').textContent='ECE Course Tracker';
+  document.title='ECE Course Tracker';
+  byId('planMessage').textContent='';
   byId('planMessage').className='plan-message';
   buildTable();updateTotals();renderPlanner();
 }
@@ -3323,7 +3337,7 @@ function makePortableHtml(snapshot) {
   copiedToast.className='toast';
   copiedToast.replaceChildren();
   const planNotice=copy.querySelector('#planMessage');
-  planNotice.textContent='Use + above to adjust your plan.';
+  planNotice.textContent='';
   planNotice.className='plan-message';
   // Leave out the transient UI state: opening a file recalculates everything from its embedded data.
   return '<!doctype html>\n'+copy.outerHTML;
