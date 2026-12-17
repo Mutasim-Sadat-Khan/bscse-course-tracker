@@ -237,6 +237,7 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
   main .table-shell th:nth-child(4){width:11%}
   main .table-shell th:nth-child(5){width:8.5%}
   main .table-shell th:nth-child(6){width:28%}
+  #courseRows td:nth-child(6){text-wrap:balance;line-height:1.32;font-variant-numeric:tabular-nums}
   main .table-shell th:nth-child(7){width:16%}
   main .table-shell th:nth-child(8){width:8.5%}
   main .table-shell td.favourite-cell{width:auto;padding-inline:0}
@@ -297,10 +298,7 @@ $('totalSections').textContent=courses.length.toLocaleString();
 $('uniqueCourses').textContent=new Set(courses.map(x=>x.Course)).size.toLocaleString();
 $('facultyCount').textContent=new Set(courses.map(x=>x.Faculty).filter(Boolean)).size.toLocaleString();
 
-const shortLabels=['#','Course','Sec','Fac','♡','Time (24h)','Room','Seats'];
-function compactTime(value){
- return value.replace(/(\d{2}):(\d{2}) ([AP])M/g,(_,hour,min,period)=>String(Number(hour)%12+(period==='P'?12:0)).padStart(2,'0')+':'+min).replace(' - ','–');
-}
+const shortLabels=['#','Course','Sec','Fac','♡','Time','Room','Seats'];
 function dualLabel(full,short){
  return '<span class="long-cell">'+escapeHTML(full)+'</span><span class="short-cell">'+escapeHTML(short)+'</span>';
 }
@@ -308,11 +306,11 @@ function renderHead(){ $('tableHead').innerHTML=columns.map(c=>`<th scope="col" 
 function compare(a,b,key){if(key==='Favourite')return Number(isFavourite(a.Course,a.Section))-Number(isFavourite(b.Course,b.Section));let x=a[key]??'',y=b[key]??'';if(key==='#'||key==='Section'||key==='Seats Available'){x=Number(x);y=Number(y);return x-y;}return String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});}
 function render(){
  const q=$('searchInput').value.trim().toLowerCase();
- filtered=courses.filter(row=>!q||compactTime(row.Time).toLowerCase().includes(q)||searchableColumns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
+ filtered=courses.filter(row=>!q||searchableColumns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
  filtered.sort((a,b)=>compare(a,b,sortKey)*sortDir);
  const sizeValue=$('pageSize').value;const size=sizeValue==='all'?Math.max(1,filtered.length):Number(sizeValue);const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);
  const start=(page-1)*size, slice=filtered.slice(start,start+size);
- $('courseRows').innerHTML=slice.map(row=>'<tr>'+columns.map(k=>k==='Favourite'?`<td class="favourite-cell">${favouriteButton(row)}</td>`:`<td>${k==='Time'?dualLabel(row[k],compactTime(row[k])):escapeHTML(row[k]??'')}</td>`).join('')+'</tr>').join('');
+ $('courseRows').innerHTML=slice.map(row=>'<tr>'+columns.map(k=>k==='Favourite'?`<td class="favourite-cell">${favouriteButton(row)}</td>`:`<td>${escapeHTML(row[k]??'')}</td>`).join('')+'</tr>').join('');
  $('emptyState').hidden=filtered.length!==0;
  $('resultCount').textContent=q?`${filtered.length.toLocaleString()} matching sections`:`Showing all ${filtered.length.toLocaleString()} sections`;
  $('pageInfo').textContent=filtered.length?`Showing ${(start+1).toLocaleString()}–${Math.min(start+size,filtered.length).toLocaleString()} of ${filtered.length.toLocaleString()}`:'No results';
