@@ -1727,7 +1727,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 </style>
 <style id="tracker-cleanup">
 main .meter-caption {margin:18px 0 7px;align-items:baseline;flex-wrap:wrap;row-gap:3px}
-#progressTrack {margin-top:0}
+#progressTrack {position:relative;isolation:isolate;overflow:hidden}
+#progressFill {position:absolute;inset:0 auto 0 0;z-index:-1;opacity:.3;pointer-events:none}
 #saveGuide, #saveState:not(.error), #planMessage:empty {display:none!important}
 main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 #courseTable tfoot #footerCompleted {
@@ -1759,7 +1760,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 </div>
 <h1 id="courseHeading">ECE Course Tracker</h1>
 <p class="intro">Plan your next semester!</p>
-<section aria-labelledby="departmentTitle" class="department-bar"><a aria-label="View Spring 2027 offered courses" class="offered-courses-link" href="./offered-courses.html" id="viewOfferedCourses">View Offered Courses</a>
+<section aria-labelledby="departmentTitle" class="department-bar">
 <div class="department-label-block">
 <h2 class="department-title" id="departmentTitle">Department</h2>
 <p class="department-help" id="departmentHint">Chose your department</p>
@@ -1768,6 +1769,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <option value="CSE">CSE — Computer Science &amp; Engineering</option>
 <option value="EEE">EEE — Electrical &amp; Electronic Engineering</option>
 </select>
+<a aria-label="View Spring 2027 offered courses" class="offered-courses-link" href="./offered-courses.html" id="viewOfferedCourses">View Offered Courses</a>
 </section>
 <section aria-label="Google account and cloud sync" class="cloud-account" id="cloudAccount">
 <div class="cloud-info">
@@ -1801,10 +1803,8 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <div class="metric primary"><span class="label">Completed credits</span><strong id="completedCredits">0</strong></div>
 <div class="metric"><span class="label">Remaining credits</span><strong id="remainingCredits">130</strong></div>
 <div class="metric"><span class="label">Courses finished</span><strong id="completedCourses">0 / 48</strong></div>
-<div class="metric"><span class="label">Degree completed</span><strong id="percentage">0%</strong></div>
+<div class="metric" id="progressTrack" role="progressbar" aria-label="Degree completed" aria-valuemin="0" aria-valuemax="130" aria-valuenow="0"><div id="progressFill"></div><span class="label">Degree completed</span><strong id="percentage">0%</strong></div>
 </section>
-<div class="meter-caption"><span>Credit progress · 130-credit curriculum</span><span id="progressSummary">0 of 130 credits</span></div>
-<div aria-label="Credit completion" aria-valuemax="130" aria-valuemin="0" aria-valuenow="0" class="meter" id="progressTrack" role="progressbar"><div id="progressFill"></div></div>
 <section aria-label="Saving and export options" class="toolbar">
 <div class="toolbar-actions">
 <button class="primary" id="connectBtn" type="button">🔗 Enable auto-save</button>
@@ -1860,11 +1860,11 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <section aria-label="Pre-advising course selection" id="preadvising">
 <div class="section-head">
 <div><h2>Pre-Advising Course Selection</h2></div>
-<div class="plan-limit" id="planLimitLabel">Maximum 14 credits</div>
 </div>
-<div class="plan-summary">
-<div class="plan-metric"><span id="planSelectedLabel">Selected</span> <strong id="plannedCredits">0 / 14</strong> credits</div>
-<div class="plan-metric">Credits available <strong id="availableCredits">14</strong></div>
+<div class="plan-summary" role="group" aria-label="Pre-advising credits">
+<div class="plan-metric" id="planLimitLabel"><span>Max credits</span><strong>14</strong></div>
+<div class="plan-metric"><span id="planSelectedLabel">Selected</span><strong id="plannedCredits">0 / 14</strong></div>
+<div class="plan-metric"><span>Available</span><strong id="availableCredits">14</strong></div>
 <span aria-live="polite" class="plan-message" id="planMessage" role="status"></span>
 </div>
 <div aria-label="Courses selected for pre-advising" class="table-shell" role="region" tabindex="0">
@@ -2964,7 +2964,7 @@ function renderPlanner(animateExpandedId=null){
   byId('availableCredits').textContent=n(Math.round((limit-total)*10)/10);
   byId('planFooterCredits').textContent=n(total);
   byId('planFooterRemaining').textContent=`${n(Math.round((limit-total)*10)/10)} credits available`;
-  byId('planLimitLabel').textContent='Maximum 14 credits';
+  byId('planLimitLabel').querySelector('strong').textContent=n(limit);
   byId('planFooterLabel').textContent='TOTAL PRE-ADVISED CREDITS (MAXIMUM 14)';
   byId('emptyPlan').hidden=preAdvisedIds.length>0;
   byId('preAdvRows').innerHTML=preAdvisedIds.map((id,index)=>{
@@ -3036,7 +3036,7 @@ function updateTotals() {
   byId('completedCourses').textContent = `${finished} / ${COURSES.length}`;
   byId('percentage').textContent = (Math.round(percentage*10)/10).toString()+'%';
   byId('footerCompleted').textContent = n(credits);
-  byId('progressSummary').textContent = `${n(credits)} of ${TOTAL_CREDITS} credits`;
+  byId('progressTrack').setAttribute('aria-valuetext', byId('percentage').textContent + ' (' + n(credits) + ' of ' + TOTAL_CREDITS + ' credits)');
   byId('progressFill').style.width = Math.min(100,percentage)+'%';
   byId('progressTrack').setAttribute('aria-valuenow',n(credits));
 }
@@ -6516,10 +6516,10 @@ byId('busStopSelect')?.addEventListener('change',event=>{
   main .department-bar #departmentSelect {appearance:auto!important;padding-right:10px!important}
 }
 @media screen and (min-width:840px) {
-  html body main section.department-bar {display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center!important;gap:24px!important;padding:18px 22px}
+  html body main section.department-bar {display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center!important;gap:10px 24px!important;padding:18px 22px}
   main .department-bar .department-label-block {grid-area:1/1}
   main .department-bar #departmentSelect {grid-area:1/2;width:100%!important;max-width:100%!important}
-  main .department-bar #viewOfferedCourses {grid-area:1/3}
+  main .department-bar #viewOfferedCourses {grid-area:2/2;justify-self:start}
 }
 </style>
 
@@ -6544,9 +6544,22 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 @media screen and (max-width:365px) {
   main .top-actions .appearance .theme-icon{display:none}
 }
+</style>
+<style>
+#preadvising .plan-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.7vw,12px)}
+#preadvising .plan-metric {display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;text-align:center}
+#preadvising .plan-metric strong {margin:0;white-space:nowrap}
+#planMessage {grid-column:1/-1}
+#planMessage:empty {display:none}
+@media screen and (max-width:700px) {
+  #preadvising .plan-metric {flex-direction:column;gap:3px;padding:9px 1px;font-size:clamp(11px,3vw,13px)}
+  #preadvising .plan-metric strong {font-size:clamp(15px,4.5vw,19px)}
+}
+@media screen and (max-width:650px) {
+  .ambient-field i {animation-duration:calc(var(--period) * .8)}
+}
 </style></body>
 </html>
-
 
 
 
