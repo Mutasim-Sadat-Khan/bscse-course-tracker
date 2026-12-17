@@ -1646,8 +1646,69 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
 }
 </style>
+
+<style id="flowing-background">
+.ambient-field,.motion-control {display:none}
+@media screen and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  body::before {display:none}
+  .ambient-field {
+    position:fixed;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;
+    display:block;z-index:-1;contain:strict;
+    background:linear-gradient(125deg,var(--sky),var(--blue)),var(--sky);
+    --mint:#4de3cf;--iris:#b5a0ff;--ocean:#61baff;--pearl:#fff6fa;
+  }
+  [data-theme="dark"] .ambient-field {
+    --mint:#027871;--iris:#553591;--ocean:#124e93;--pearl:#0b2036;
+    background:linear-gradient(125deg,#0e2842,#100f2b);
+  }
+  .ambient-field i {
+    position:absolute;left:var(--x);top:var(--y);width:96%;height:115%;
+    background:radial-gradient(ellipse closest-side,var(--tone) 0%,color-mix(in srgb,var(--tone) 72%,transparent) 36%,transparent 100%);
+    transform-origin:50% 50%;animation:drift var(--period) ease-in-out infinite alternate;
+  }
+  .ambient-field i:nth-child(1) {
+    --x:-27%;--y:-32%;--tone:var(--mint);--period:19s;
+    --a:translate(-6%,0) rotate(-18deg) scale(1.2,.86);
+    --b:translate(43%,35%) rotate(32deg) scale(.82,1.18);
+    --c:translate(66%,-7%) rotate(-8deg) scale(1.3,.76);
+  }
+  .ambient-field i:nth-child(2) {
+    --x:40%;--y:-40%;--tone:var(--iris);--period:23s;
+    --a:translate(3%,0) rotate(20deg) scale(1.14,.96);
+    --b:translate(-54%,5%) rotate(-32deg) scale(1.06,.78);
+    --c:translate(-22%,56%) rotate(17deg) scale(.82,1.2);
+  }
+  .ambient-field i:nth-child(3) {
+    --x:15%;--y:26%;--tone:var(--ocean);--period:17s;
+    --a:translate(6%,0) rotate(-16deg) scale(1.32,.92);
+    --b:translate(-47%,-12%) rotate(40deg) scale(.8,1.08);
+    --c:translate(8%,-61%) rotate(10deg) scale(1.24,.7);
+  }
+  .ambient-field i:nth-child(4) {
+    --x:0%;--y:-10%;--tone:var(--pearl);--period:15s;opacity:.78;
+    --a:translate(-13%,17%) rotate(-38deg) scale(1.45,.42);
+    --b:translate(36%,-6%) rotate(34deg) scale(.98,.58);
+    --c:translate(-19%,-26%) rotate(70deg) scale(1.24,.43);
+  }
+  @keyframes drift {0%{transform:var(--a)} 48%{transform:var(--b)} 100%{transform:var(--c)}}
+  .motion-control {
+    grid-area:2/1;align-self:center;position:relative;display:inline-grid;place-items:center;width:36px;height:36px;
+    border:1px solid var(--rim);border-radius:50%;background:var(--lens);
+    box-shadow:var(--depth);color:var(--ink);cursor:pointer;flex:none;
+  }
+  .top-actions #installAppBtn {grid-area:2/2/3/4!important;justify-self:end} .motion-control input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .motion-control:focus-within {outline:3px solid var(--ring);outline-offset:2px}
+  .motion-control span {width:11px;height:13px;border-inline:4px solid currentColor}
+  .motion-control input:checked + span {width:0;height:0;border:7px solid transparent;border-left:11px solid currentColor;margin-right:-10px}
+  body:has(#pauseAmbient:checked) .ambient-field i {animation-play-state:paused}
+}
+@media (prefers-reduced-transparency:reduce) {
+  .ambient-field,.motion-control {display:none}
+}
+</style>
 </head>
 <body>
+<div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
 <div class="topline">
 <div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
@@ -1660,6 +1721,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span>
 </button>
 <button aria-label="Install course tracker app" class="install-app-btn" id="installAppBtn" title="Install this course tracker as an app" type="button"><span aria-hidden="true" class="install-app-icon">↓</span><span class="install-app-caption">Install app</span></button>
+<label class="motion-control" title="Pause or resume background animation"><input type="checkbox" id="pauseAmbient" aria-label="Pause background animation"><span aria-hidden="true"></span></label>
 </div>
 </div>
 <h1 id="courseHeading">Online Course Tracker and Pre-Advising</h1>
