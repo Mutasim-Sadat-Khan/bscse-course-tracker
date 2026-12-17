@@ -293,10 +293,24 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
 const courses=JSON.parse(document.getElementById('courseData').textContent);
 const columns=['#','Course','Section','Faculty','Favourite','Time','Room','Seats Available'];
 const searchableColumns=columns.filter(key=>key!=='Favourite');
-const FAVOURITE_SECTIONS_STORAGE_KEY='nsu-course-tracker-favourite-sections-v1';
+
 const JOINED_COURSE_LAB_PAIRS={CSE115:'CSE115L',CSE215:'CSE215L',CSE225:'CSE225L',EEE141:'EEE141L',CSE231:'CSE231L',EEE111:'EEE111L',CSE311:'CSE311L',CSE331:'CSE331L',EEE241:'EEE241L',EEE211:'EEE211L',EEE311:'EEE311L',EEE342:'EEE342L',EEE363:'EEE363L',EEE312:'EEE312L',EEE362:'EEE362L',EEE321:'EEE321L'};
 const joinedCoursePairLookup=new Map();
 for(const [lecture,lab] of Object.entries(JOINED_COURSE_LAB_PAIRS)){joinedCoursePairLookup.set(lecture,lab);joinedCoursePairLookup.set(lab,lecture);}
+
+/* The last known Google UID scopes offline storage only. Firestore always
+   uses the identity supplied by Firebase Auth. Anonymous sessions use the
+   original browser guest keys, including before the very first connection. */
+function hasBaseline(key){try{return localStorage.getItem(key)!==null}catch{return false}}
+const accountHint='bscse-last-google-v1'
+function lastAccount(){try{return localStorage.getItem(accountHint)||null}catch{return null}}
+function favouriteKeyFor(uid){return 'nsu-course-tracker-favourite-sections-v1'+(uid?'-user-'+uid:'')}
+let FAVOURITE_SECTIONS_STORAGE_KEY=favouriteKeyFor(lastAccount())
+function setOwner(uid){
+  FAVOURITE_SECTIONS_STORAGE_KEY=favouriteKeyFor(uid)
+  try{if(uid)localStorage.setItem(accountHint,uid);else localStorage.removeItem(accountHint)}catch{}
+  window.dispatchEvent(new CustomEvent('nsu:favourites-updated'))
+}
 const normalizeCourseCode=value=>String(value??'').replace(/\s+/g,'').toUpperCase();
 function readFavouriteKeys(){try{const saved=JSON.parse(localStorage.getItem(FAVOURITE_SECTIONS_STORAGE_KEY)||'[]');if(Array.isArray(saved))return new Set(saved.map(String));if(saved&&typeof saved==='object')return new Set(Object.keys(saved).filter(key=>saved[key]));}catch(_){}return new Set();}
 let favouriteKeys=readFavouriteKeys();
@@ -338,15 +352,32 @@ window.addEventListener('nsu:favourites-updated',()=>{favouriteKeys=readFavourit
 $('pageButtons').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b||b.disabled)return;page=Number(b.dataset.page);render();});
 $('searchInput').addEventListener('input',()=>{page=1;render();});$('pageSize').addEventListener('change',()=>{page=1;render();});
 function applyTheme(mode){const theme=mode==='dark'?'dark':'light';document.documentElement.dataset.theme=theme;$('themeIcon').textContent=theme==='dark'?'☀':'☾';$('themeLabel').textContent=theme==='dark'?'Light mode':'Dark mode';$('themeToggle').setAttribute('aria-pressed',String(theme==='dark'));document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#111c27':'#f5f8fc';}
-function savedTheme(){try{const direct=localStorage.getItem('nsu-course-tracker-theme');if(direct==='dark'||direct==='light')return direct;const old=JSON.parse(localStorage.getItem('bscse-course-tracker-progress-v1')||'null');return old?.theme==='dark'?'dark':'light';}catch(_){return 'light';}}
+function savedTheme(){try{const direct=localStorage.getItem('nsu-course-tracker-theme');if(direct==='dark'||direct==='light')return direct;const old=JSON.parse(localStorage.getItem('bscse-course-tracker-progress-v1')||'null');return old?.theme==='light'?'light':'dark';}catch(_){return 'dark';}}
 applyTheme(savedTheme());$('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem('nsu-course-tracker-theme',next);}catch(_){}});
 render();
 </script>
 
-<script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
-import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import { getFirestore, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+<script>
+
+;(function(){
+  if(!/^https?:$/.test(location.protocol))return
+  if(location.protocol==='https:' && 'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)
+  let active=false,attempt=0,timer
+  function report(text){
+    const label=document.getElementById('syncLabel')
+    if(label)label.textContent=navigator.onLine?'Local save active':'Offline · saved locally'
+    const node=document.getElementById('cloudStatus')
+    if(node)node.textContent=text
+  }
+  async function start(){
+    if(active)return
+    if(!navigator.onLine){report('Offline · changes will sync after reconnecting.');return}
+    active=true
+    const suffix=attempt?'?retry='+attempt:''
+    try{
+const { initializeApp } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js"+suffix);
+const { getAuth, signInAnonymously, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js"+suffix);
+const { getFirestore, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js"+suffix);
 
 const firebaseConfig={
   apiKey:'AIzaSyAetYk62f9izgvQkjzP7KYCbwWSs_J6mNA',
@@ -356,18 +387,39 @@ const firebaseConfig={
   messagingSenderId:'1005153261159',
   appId:'1:1005153261159:web:3945758af0b0aea8f366c2'
 };
+
+let guestTask=null, retryTimer, delay=2000, authKnown=false, popupOpen=false
+function later(task){
+  clearTimeout(retryTimer)
+  if(!navigator.onLine)return
+  retryTimer=setTimeout(task,delay)
+  delay=Math.min(60000,delay*2)
+}
+function ensureGuest(){
+  if(!authKnown||auth.currentUser||guestTask||popupOpen||!navigator.onLine)return
+  const create=async()=>{
+    if(!auth.currentUser&&!popupOpen&&navigator.onLine)await signInAnonymously(auth)
+  }
+  guestTask=(navigator.locks?navigator.locks.request('bscse-guest-auth',create):create())
+    .catch(error=>{
+      console.warn('Anonymous sign-in failed',error)
+      report('Guest backup unavailable · saved locally. '+(error.code||'Retrying connection'))
+      later(ensureGuest)
+    }).finally(()=>{guestTask=null})
+}
+window.addEventListener('online',ensureGuest)
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app),db=getFirestore(app);
-const STORAGE_KEY='nsu-course-tracker-favourite-sections-v1';
+
 const BASE_KEY=uid=>'nsu-course-tracker-favourites-cloud-base-v1-'+uid;
 const sync={user:null,ready:false,base:new Set(),pending:false,writing:false,timer:null,unsubscribe:null,session:0};
 const normalize=value=>new Set((Array.isArray(value)?value:[]).map(item=>String(item).trim()).filter(Boolean));
-const readLocal=()=>{try{return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'));}catch(_){return new Set();}};
+const readLocal=()=>{try{return normalize(JSON.parse(localStorage.getItem(FAVOURITE_SECTIONS_STORAGE_KEY)||'[]'));}catch(_){return new Set();}};
 const same=(a,b)=>a.size===b.size&&[...a].every(key=>b.has(key));
 function mergeDelta(base,local,remote){const out=new Set(remote);for(const key of new Set([...base,...local])){const was=base.has(key),now=local.has(key);if(was===now)continue;if(now)out.add(key);else out.delete(key);}return out;}
 function readBase(uid){try{return normalize(JSON.parse(localStorage.getItem(BASE_KEY(uid))||'[]'));}catch(_){return new Set();}}
 function rememberBase(uid,keys){try{localStorage.setItem(BASE_KEY(uid),JSON.stringify([...keys]));}catch(error){console.warn('Could not save favourite sync baseline',error);}}
-function applyLocal(keys){const current=readLocal();if(same(current,keys))return;try{localStorage.setItem(STORAGE_KEY,JSON.stringify([...keys].sort()));}catch(error){console.warn('Could not apply synchronized favourites',error);}window.dispatchEvent(new CustomEvent('nsu:favourites-updated',{detail:{keys:[...keys]}}));}
+function applyLocal(keys){const current=readLocal();if(same(current,keys))return;try{localStorage.setItem(FAVOURITE_SECTIONS_STORAGE_KEY,JSON.stringify([...keys].sort()));}catch(error){console.warn('Could not apply synchronized favourites',error);}window.dispatchEvent(new CustomEvent('nsu:favourites-updated',{detail:{keys:[...keys]}}));}
 function stopListener(){if(sync.unsubscribe){sync.unsubscribe();sync.unsubscribe=null;}}
 function pause(){clearTimeout(sync.timer);sync.timer=null;}
 function schedule(){if(!sync.user||!sync.ready||!sync.pending||sync.writing||!navigator.onLine)return;pause();sync.timer=setTimeout(writeCloud,180);}
@@ -384,8 +436,8 @@ async function writeCloud(){
     });
     committed=true;if(sync.session!==session||sync.user?.uid!==uid)return;
     const combined=mergeDelta(draft,readLocal(),result);sync.base=new Set(result);rememberBase(uid,result);applyLocal(combined);sync.pending=!same(combined,result);
-  }catch(error){if(sync.session===session){sync.pending=true;console.error('Favourite cloud sync failed',error);}}
-  finally{sync.writing=false;if(committed&&sync.pending&&sync.session===session)schedule();}
+  }catch(error){if(sync.session===session){sync.pending=true;later(schedule);console.error('Favourite cloud sync failed',error);}}
+  finally{if(sync.session!==session)return;sync.writing=false;if(committed&&sync.pending&&sync.session===session)schedule();}
 }
 function receive(record){
   if(!sync.user||!sync.ready||record.metadata?.fromCache||record.metadata?.hasPendingWrites||!record.exists())return;
@@ -393,24 +445,37 @@ function receive(record){
   const combined=(sync.pending||sync.writing)?mergeDelta(oldBase,local,remote):remote;
   sync.base=new Set(remote);rememberBase(sync.user.uid,remote);applyLocal(combined);sync.pending=!same(combined,remote);if(sync.pending&&!sync.writing)schedule();
 }
-function startListener(){stopListener();if(!sync.user||!sync.ready)return;const uid=sync.user.uid,session=sync.session;sync.unsubscribe=onSnapshot(doc(db,'users',uid),{includeMetadataChanges:true},record=>{if(sync.session===session&&sync.user?.uid===uid)receive(record);},error=>console.error('Favourite realtime listener failed',error));}
+function startListener(){stopListener();if(!sync.user||!sync.ready)return;const uid=sync.user.uid,session=sync.session;sync.unsubscribe=onSnapshot(doc(db,'users',uid),{includeMetadataChanges:true},record=>{if(sync.session===session&&sync.user?.uid===uid)receive(record);},error=>{if(sync.session===session)later(()=>{if(sync.session===session)connect(sync.user)});console.error('Favourite realtime listener failed',error)});}
 async function connect(user){pause();stopListener();const session=++sync.session;sync.user=user;sync.ready=false;sync.pending=false;sync.writing=false;
   try{
     const record=await getDocFromServer(doc(db,'users',user.uid));if(sync.session!==session)return;
     const remote=normalize(record.exists()?record.data().favouriteSectionKeys:[]),local=readLocal(),previous=readBase(user.uid);
-    const merged=previous.size?mergeDelta(previous,local,remote):new Set([...local,...remote]);
+    const merged=hasBaseline(BASE_KEY(user.uid))?mergeDelta(previous,local,remote):new Set([...local,...remote]);
     sync.base=new Set(remote);rememberBase(user.uid,remote);applyLocal(merged);sync.pending=!same(merged,remote);sync.ready=true;startListener();if(sync.pending)schedule();
-  }catch(error){if(sync.session===session){sync.ready=false;console.error('Could not initialize favourite cloud sync',error);}}
+  }catch(error){if(sync.session===session){sync.ready=false;later(()=>{if(sync.session===session)connect(user)});console.error('Could not initialize favourite cloud sync',error);}}
 }
 window.NSUFavouritesCloud={changed(){if(!sync.user)return;sync.pending=true;schedule();},syncNow:writeCloud};
 onAuthStateChanged(auth,user=>{
+  authKnown=true;clearTimeout(retryTimer);delay=2000;
+  setOwner(user&&!user.isAnonymous?user.uid:null)
   if(user)connect(user);
-  else{++sync.session;pause();stopListener();sync.user=null;sync.ready=false;sync.base=new Set();sync.pending=false;sync.writing=false;}
+  else{++sync.session;pause();stopListener();sync.user=null;sync.ready=false;sync.base=new Set();sync.pending=false;sync.writing=false;ensureGuest();}
 });
 window.addEventListener('online',()=>{if(sync.user&&!sync.ready)connect(sync.user);else schedule();});
 let lastRefresh=0;
 function refresh(){if(!sync.user||!sync.ready||document.visibilityState==='hidden'||Date.now()-lastRefresh<1200)return;lastRefresh=Date.now();getDocFromServer(doc(db,'users',sync.user.uid)).then(receive).catch(error=>console.warn('Favourite refresh failed',error));}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});window.addEventListener('pageshow',refresh);
+    }catch(error){
+      active=false
+      console.warn('Sync startup failed',error)
+      report('Cloud connection unavailable · retrying when online.')
+      clearTimeout(timer)
+      timer=setTimeout(start,Math.min(60000,2000*2**Math.min(attempt++,5)))
+    }
+  }
+  window.addEventListener('online',start)
+  start()
+})()
 </script>
 
 </body></html>

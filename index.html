@@ -1773,13 +1773,13 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 </section>
 <section aria-label="Google account and cloud sync" class="cloud-account" id="cloudAccount">
 <div class="cloud-info">
-<strong id="cloudHeading">Google cloud backup</strong>
+<strong id="cloudHeading">Guest cloud backup</strong>
 <div aria-atomic="true" aria-live="polite" class="sync-indicator" data-state="checking" id="syncIndicator" role="status">
 <span aria-hidden="true" class="sync-led"></span>
 <span id="syncLabel">Checking connection…</span>
 <span class="sync-time" id="syncTime"></span>
 </div>
-<span id="cloudStatus">Connecting to Firebase… (internet required for Google sign-in)</span>
+<span id="cloudStatus">Connecting · sign in with Google for access on other devices.</span>
 </div>
 <div class="cloud-actions">
 <button class="cloud-signin" disabled="" id="googleSignIn" type="button">Sign in with Google</button>
@@ -2287,7 +2287,21 @@ const STORAGE_NAME = 'BSCSE_autosave_file_handle_v1';
 // privately to this browser instead. Cloud sync needs an authenticated backend.
 const IS_HOSTED = location.protocol === 'https:' || location.protocol === 'http:';
 const BROWSER_STORAGE_KEY = 'bscse-course-tracker-progress-v1';
-window.BSCSEActiveUID = null;
+
+/* The last known Google UID scopes offline storage only. Firestore always
+   uses the identity supplied by Firebase Auth. Anonymous sessions use the
+   original browser guest keys, including before the very first connection. */
+function hasBaseline(key){try{return localStorage.getItem(key)!==null}catch{return false}}
+const accountHint='bscse-last-google-v1'
+function lastAccount(){try{return localStorage.getItem(accountHint)||null}catch{return null}}
+function favouriteKeyFor(uid){return 'nsu-course-tracker-favourite-sections-v1'+(uid?'-user-'+uid:'')}
+let FAVOURITE_SECTIONS_STORAGE_KEY=favouriteKeyFor(lastAccount())
+function setOwner(uid){
+  FAVOURITE_SECTIONS_STORAGE_KEY=favouriteKeyFor(uid)
+  try{if(uid)localStorage.setItem(accountHint,uid);else localStorage.removeItem(accountHint)}catch{}
+  window.dispatchEvent(new CustomEvent('nsu:favourites-updated'))
+}
+window.BSCSEActiveUID = IS_HOSTED ? lastAccount() : null;
 function activeStorageKey(){return window.BSCSEActiveUID ? BROWSER_STORAGE_KEY+'-user-'+window.BSCSEActiveUID : BROWSER_STORAGE_KEY;}
 let browserStorageError = null;
 function readBrowserProgress() {
@@ -2402,7 +2416,7 @@ const spring2027OfferedCodeSet=new Set(spring2027OfferedCodePatterns.map(item=>i
 const expandedPreAdvCourses=new Set();
 // Favourite sections are stored independently of the academic-progress save so
 // the main tracker and the standalone offered-course catalogue share one list.
-const FAVOURITE_SECTIONS_STORAGE_KEY='nsu-course-tracker-favourite-sections-v1';
+
 const normalizeFavouriteCourseCode=value=>String(value??'').replace(/\s+/g,'').toUpperCase();
 const joinedFavouriteLabPairs=new Map();
 [...CSE_COURSES,...EEE_COURSES].forEach(course=>{
@@ -3268,9 +3282,9 @@ function updateButtons() {
     byId('changeFileBtn').hidden = true;
     byId('saveBtn').textContent = '💾 Save now';
     byId('trackerBadge').textContent = 'Course tracker';
-    byId('saveGuide').innerHTML = '<strong>Auto-save is ON.</strong> Changes save on this device and sync with Google when signed in and online.';
+    byId('saveGuide').innerHTML = '<strong>Auto-save is ON.</strong> Changes save locally and sync online. Guest backup is tied to this browser. Sign in with Google for recovery across devices.';
     byId('saveGuide').hidden = false;
-    byId('saveBtn').title = 'Save locally now and synchronize to Google if signed in';
+    byId('saveBtn').title = 'Save locally and sync when online';
     byId('downloadBtn').hidden = true;
     byId('importBtn').hidden = true;
     return;
@@ -4869,11 +4883,35 @@ loadProgress();
 if(!IS_HOSTED) byId('cloudAccount').hidden=true;
 restoreRememberedHandle();
 </script>
-<script type="module">
+<script>
+byId('busRouteSelect')?.addEventListener('change',event=>{
+  busPreference.route=String(event.target.value||'1');
+  busPreference.stop=0;
+  saveBusPreference();
+});
+byId('busStopSelect')?.addEventListener('change',event=>{
+  busPreference.stop=Number(event.target.value)||0;
+  saveBusPreference();
+});
+;(function(){
+  if(!/^https?:$/.test(location.protocol))return
+  let active=false,attempt=0,timer
+  function report(text){
+    const label=document.getElementById('syncLabel')
+    if(label)label.textContent=navigator.onLine?'Local save active':'Offline · saved locally'
+    const node=document.getElementById('cloudStatus')
+    if(node)node.textContent=text
+  }
+  async function start(){
+    if(active)return
+    if(!navigator.onLine){report('Offline · changes will sync after reconnecting.');return}
+    active=true
+    const suffix=attempt?'?retry='+attempt:''
+    try{
 // Firebase Web SDK is loaded from Google's CDN when online. No build tools needed.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import { getFirestore, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+const { initializeApp } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js"+suffix);
+const { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js"+suffix);
+const { getFirestore, doc, getDocFromServer, onSnapshot, runTransaction, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js"+suffix);
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAetYk62f9izgvQkjzP7KYCbwWSs_J6mNA',
@@ -4883,6 +4921,27 @@ const firebaseConfig = {
   messagingSenderId: '1005153261159',
   appId: '1:1005153261159:web:3945758af0b0aea8f366c2'
 };
+
+let guestTask=null, retryTimer, delay=2000, authKnown=false, popupOpen=false
+function later(task){
+  clearTimeout(retryTimer)
+  if(!navigator.onLine)return
+  retryTimer=setTimeout(task,delay)
+  delay=Math.min(60000,delay*2)
+}
+function ensureGuest(){
+  if(!authKnown||auth.currentUser||guestTask||popupOpen||!navigator.onLine)return
+  const create=async()=>{
+    if(!auth.currentUser&&!popupOpen&&navigator.onLine)await signInAnonymously(auth)
+  }
+  guestTask=(navigator.locks?navigator.locks.request('bscse-guest-auth',create):create())
+    .catch(error=>{
+      console.warn('Anonymous sign-in failed',error)
+      report('Guest backup unavailable · saved locally. '+(error.code||'Retrying connection'))
+      later(ensureGuest)
+    }).finally(()=>{guestTask=null})
+}
+window.addEventListener('online',ensureGuest)
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const database=getFirestore(app);
@@ -4928,7 +4987,7 @@ function scheduleFavouriteWrite(){
 function favouriteSectionsChanged(){
   if(!favouriteCloud.user)return;
   favouriteCloud.pending=true;
-  if(favouriteCloud.ready)status('Syncing favourite sections to Google…','syncing');
+  if(favouriteCloud.ready)status('Syncing favourite sections to cloud…','syncing');
   scheduleFavouriteWrite();
 }
 async function writeFavouriteCloud(){
@@ -4961,10 +5020,11 @@ async function writeFavouriteCloud(){
   }catch(error){
     if(favouriteCloud.session===session){
       favouriteCloud.pending=true;
-      console.error('Favourite cloud sync failed',error);
+      later(retrySync);console.error('Favourite cloud sync failed',error);
       status('⚠ Favourite sections are saved locally; cloud sync failed ('+errMsg(error)+').','error');
     }
   }finally{
+    if(session!==favouriteCloud.session)return;
     favouriteCloud.writing=false;
     if(committed&&favouriteCloud.pending&&favouriteCloud.ready&&favouriteCloud.session===session)scheduleFavouriteWrite();
   }
@@ -4992,6 +5052,9 @@ const stateTitles={
   conflict:'Choose which progress to keep'
 };
 function status(message,mode='checking'){
+
+  if(state.user?.isAnonymous && mode==='synced')message='Guest backup synced · sign in with Google for access on other devices.'
+  if(!navigator.onLine){mode='offline';message='Offline · changes will sync when online.'}
   $('cloudStatus').textContent=message;
   $('syncIndicator').dataset.state=mode;
   $('syncLabel').textContent=stateTitles[mode]||stateTitles.checking;
@@ -4999,11 +5062,12 @@ function status(message,mode='checking'){
     ? '· '+state.lastCloudSync.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}) : '';
 }
 function markCloudSaved(message='✓ Live sync active · saved to Google cloud'){
+  if(state.pending||favouriteCloud.pending)return
   state.lastCloudSync=new Date();
   status(message,'synced');
 }
 const errMsg=error=>(error?.code||error?.message||String(error)).replace(/^Firebase: /,'');
-const migratedKey=uid=>'bscse-cloud-migrated-'+uid;
+
 const baselineKey=uid=>'bscse-live-cloud-base-'+uid;
 function storedBaseline(uid){
   try{return b.normalize(JSON.parse(localStorage.getItem(baselineKey(uid))||'null'));}
@@ -5022,9 +5086,9 @@ function stopListener(){
   if(state.unsubscribe){state.unsubscribe();state.unsubscribe=null;}
 }
 function buttons(){
-  $('googleSignIn').hidden=!!state.user;
+  $('googleSignIn').hidden=!!state.user&&!state.user.isAnonymous;
   $('googleSignIn').disabled=false;
-  $('googleSignOut').hidden=!state.user;
+  $('googleSignOut').hidden=!state.user||state.user.isAnonymous;
   $('cloudSyncNow').hidden=!state.user;
   $('cloudCheckNow').hidden=!state.user;
 }
@@ -5042,7 +5106,7 @@ function mergeChanges(baseline,local,remote){
   const mine=b.normalize(local)||blankProgress();
   const theirs=b.normalize(remote)||blankProgress();
   const combined={
-    version:5,
+    version:6,
     activeDepartment:mine.activeDepartment!==before.activeDepartment?mine.activeDepartment:theirs.activeDepartment,
     theme:mine.theme!==before.theme?mine.theme:theirs.theme,
     busPreference:JSON.stringify(mine.busPreference||{route:'1',stop:0})!==JSON.stringify(before.busPreference||{route:'1',stop:0})
@@ -5134,7 +5198,7 @@ async function writeCloud(){
   const before=state.base||blankProgress();
   const draft=b.getSnapshot();
   state.writing=true;
-  status('Saving changes to Google · other devices update automatically…','syncing');
+  status('Syncing changes…','syncing');
   let result=null,serial=0,committed=false;
   try{
     const ref=doc(database,'users',uid);
@@ -5165,10 +5229,11 @@ async function writeCloud(){
     else markCloudSaved();
   }catch(error){
     if(state.session!==session)return;
-    console.error('Live cloud write failed',error);
+    later(retrySync);console.error('Live cloud write failed',error);
     state.pending=true;
     status('⚠ Changes saved locally; cloud sync failed ('+errMsg(error)+'). Retry with Sync now.','error');
   }finally{
+    if(session!==state.session)return;
     state.writing=false;
     if(state.pending&&state.ready&&navigator.onLine&&state.session===session&&state.user?.uid===uid){
       // Don't hammer the server when an error is persistent; manual retry or
@@ -5224,13 +5289,13 @@ function startListener(){
     receiveRemote(record);
   },error=>{
     if(state.session!==session)return;
-    console.error('Live Firestore listener failed',error);
+    later(retrySync);console.error('Live Firestore listener failed',error);
     status('⚠ Live connection failed ('+errMsg(error)+'). Use Check updates to reconnect.','error');
     stopListener();
   });
 }
 window.BSCSECloud={changed,saveNow:async()=>{
-  if(!state.user){b.toast('Saved in this browser. Sign in for live sync.','info');return;}
+  if(!state.user){ensureGuest();b.toast('Saved locally. Waiting for cloud access.','info');return;}
   if(!state.ready){await connectAccount(state.user);return;}
   if(state.pending)await writeCloud();
   if(favouriteCloud.pending)await writeFavouriteCloud();
@@ -5239,16 +5304,18 @@ window.BSCSECloud={changed,saveNow:async()=>{
     markCloudSaved('✓ Live sync already up to date');
   }
 }};
-// Ask only at first sign-in if this browser already has a different saved
-// copy. After sign-in, onSnapshot keeps copies in sync automatically.
-async function askWhichCopy(){
-  return new Promise(resolve=>{
-    const dialog=$('cloudConflict');dialog.hidden=false;
-    $('chooseCloud').onclick=()=>{dialog.hidden=true;resolve('cloud');};
-    $('chooseLocal').onclick=()=>{dialog.hidden=true;resolve('local');};
-  });
+function retrySync(){
+  if(!navigator.onLine||!state.user||auth.currentUser?.uid!==state.user.uid)return
+  if(!state.ready){if(!state.busy)connectAccount(state.user);return}
+  if(!state.unsubscribe)startListener()
+  if(state.pending)scheduleCloud()
+  if(favouriteCloud.pending)scheduleFavouriteWrite()
 }
+let importGuest=false
 async function connectAccount(user){
+  if(auth.currentUser?.uid!==user.uid)return
+  if(state.busy&&state.user?.uid===user.uid)return
+  state.writing=false;
   pause();stopListener();pauseFavouriteWrite();
   const session=++state.session;
   state.ready=false;state.busy=true;state.pending=false;
@@ -5256,23 +5323,41 @@ async function connectAccount(user){
   favouriteCloud.user=user;favouriteCloud.ready=false;favouriteCloud.base=null;
   favouriteCloud.pending=false;favouriteCloud.writing=false;favouriteCloud.session=session;
   state.user=user;buttons();
-  $('cloudHeading').textContent=user.displayName?'Signed in: '+user.displayName:'Signed in with Google';
-  status('Connecting real-time Google cloud sync…','checking');
-  const localFromAccount=b.getUserSnapshot(user.uid);
-  const guest=b.getGuestSnapshot();
-  const guestUnmigrated=!localStorage.getItem(migratedKey(user.uid));
-  const local=localFromAccount||(guestUnmigrated&&b.hasMeaningfulData(guest)?guest:null);
-  const previousCloudBase=storedBaseline(user.uid);
-  window.BSCSEActiveUID=user.uid;
+
+  const guest=user.isAnonymous
+  const owner=guest?null:user.uid
+  const prior=window.BSCSEActiveUID
+  const transfer=!guest && importGuest && !prior
+  importGuest=false
+  const source=transfer?b.getSnapshot():null
+  const stars=transfer?readLocalFavouriteSet():new Set()
+  const previousCloudBase=storedBaseline(user.uid)
+  const localCopy=()=>guest?b.getGuestSnapshot():b.getUserSnapshot(user.uid)
+  $('cloudHeading').textContent=guest?'Guest cloud backup':(user.displayName?'Signed in: '+user.displayName:'Signed in with Google')
+  status('Connecting to cloud backup…','checking')
+  window.BSCSEActiveUID=owner
+  setOwner(owner)
+  if(prior!==owner){
+    const saved=localCopy()
+    let initial=saved||previousCloudBase||blankProgress()
+    if(transfer){
+      initial=mergeChanges(blankProgress(),source,initial)
+      b.applyFavouriteKeys([...new Set([...readLocalFavouriteSet(),...stars])])
+    }
+    applyReceived(initial)
+  }
+  if(!navigator.onLine){state.busy=false;status('Offline','offline');return}
   try{
     const ref=doc(database,'users',user.uid);
     const record=await getDocFromServer(ref);
     if(state.session!==session||state.user?.uid!==user.uid)return;
+    // Read after the await so edits made while connecting are retained.
+    const local=state.pending?b.getSnapshot():(localCopy()||b.getSnapshot())
     const cloud=record.exists()?b.normalize(record.data()):null;
     const cloudFavouriteKeys=normalizeFavouriteSet(record.exists()?record.data().favouriteSectionKeys:[]);
     const localFavouriteKeys=readLocalFavouriteSet();
     const previousFavouriteBase=storedFavouriteBaseline(user.uid);
-    const mergedFavouriteKeys=previousFavouriteBase.size
+    const mergedFavouriteKeys=hasBaseline(favouriteBaselineKey(user.uid))
       ?mergeFavouriteDelta(previousFavouriteBase,localFavouriteKeys,cloudFavouriteKeys)
       :new Set([...localFavouriteKeys,...cloudFavouriteKeys]);
     favouriteCloud.base=new Set(cloudFavouriteKeys);
@@ -5291,13 +5376,11 @@ async function connectAccount(user){
           applyReceived(combined);
           state.pending=!b.sameSelection(combined,cloud);
         }else{
-          // Legacy installs lack a baseline. Ask once rather than guessing
-          // whether this browser has edits that were never uploaded.
-          status('This browser and cloud have different saved progress — choose which to keep','conflict');
-          const choice=await askWhichCopy();
-          if(state.session!==session||state.user?.uid!==user.uid)return;
-          applyReceived(choice==='cloud'?cloud:local);
-          if(choice==='local')state.pending=true;
+          // A first import has no prior cloud baseline. Keep both sets of
+          // completed courses and prefer local choices for the same course.
+          const combined=mergeChanges(blankProgress(),local,cloud)
+          applyReceived(combined)
+          state.pending=!b.sameSelection(combined,cloud)
         }
       }else applyReceived(cloud);
     }else{
@@ -5305,7 +5388,7 @@ async function connectAccount(user){
       state.pending=true;
     }
     rememberBaseline(cloud||blankProgress());
-    localStorage.setItem(migratedKey(user.uid),'1');
+    delay=2000;
     state.ready=true;state.busy=false;favouriteCloud.ready=true;
     startListener();
     if(state.pending){status('Uploading this browser’s saved progress…','syncing');scheduleCloud();}
@@ -5314,7 +5397,7 @@ async function connectAccount(user){
   }catch(error){
     if(state.session!==session)return;
     console.error('Initial live sync failed',error);
-    applyReceived(local||blankProgress());
+    later(retrySync);
     state.ready=false;state.busy=false;state.pending=true;favouriteCloud.ready=false;
     status('⚠ Cloud connection failed ('+errMsg(error)+'). Local edits are safe. Use Sync now to retry.','error');
   }
@@ -5338,9 +5421,12 @@ async function checkCloudUpdates(){
 $('cloudCheckNow').addEventListener('click',checkCloudUpdates);
 $('googleSignIn').addEventListener('click',async()=>{
   const btn=$('googleSignIn');btn.disabled=true;
+  popupOpen=true
+  importGuest=!window.BSCSEActiveUID && (b.hasMeaningfulData(b.getSnapshot())||readLocalFavouriteSet().size>0)
+  if(importGuest&&!confirm('Merge this guest’s courses and favourites into the Google account you select? Existing courses are kept. For conflicting section choices, this browser wins. Cancel to sign in without importing.'))importGuest=false
   try{await signInWithPopup(auth,new GoogleAuthProvider());}
-  catch(error){status('Sign-in failed: '+errMsg(error),'error');b.toast('Google sign-in failed: '+errMsg(error),'error');}
-  finally{btn.disabled=false;}
+  catch(error){importGuest=false;status('Sign-in failed: '+errMsg(error),'error');b.toast('Google sign-in failed: '+errMsg(error),'error');}
+  finally{btn.disabled=false;popupOpen=false;ensureGuest();}
 });
 $('googleSignOut').addEventListener('click',async()=>{
   if(state.pending && state.ready && navigator.onLine) await writeCloud();
@@ -5365,14 +5451,16 @@ window.addEventListener('online',()=>{
   if(!state.unsubscribe)startListener();
   if(state.pending)scheduleCloud();
   if(favouriteCloud.pending)scheduleFavouriteWrite();
-  else checkCloudUpdates();
+  if(!state.pending&&!favouriteCloud.pending)checkCloudUpdates();
 });
 // Mobile browsers may suspend a background tab's Firestore listener. When a
 // device returns to the foreground, fetch the server copy immediately so it
 // catches up even if the realtime connection was paused by iOS.
 let foregroundRefreshAt=0;
 function refreshWhenForegrounded(){
-  if(!state.user||!state.ready||document.visibilityState==='hidden')return;
+  if(document.visibilityState==='hidden')return;
+  if(!state.user){ensureGuest();return}
+  if(!state.ready){retrySync();return}
   const now=Date.now();
   if(now-foregroundRefreshAt<1200)return;
   foregroundRefreshAt=now;
@@ -5385,28 +5473,34 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pageshow',refreshWhenForegrounded);
 window.addEventListener('focus',refreshWhenForegrounded);
 onAuthStateChanged(auth,user=>{
+  authKnown=true;clearTimeout(retryTimer);delay=2000;
   if(user){connectAccount(user);}
   else{
     ++state.session;pause();stopListener();pauseFavouriteWrite();
     state.user=null;state.ready=false;state.busy=false;state.pending=false;
     state.writing=false;state.base=null;state.lastSeenSerial=0;state.lastCloudSync=null;
     favouriteCloud.user=null;favouriteCloud.ready=false;favouriteCloud.base=null;favouriteCloud.pending=false;favouriteCloud.writing=false;favouriteCloud.session=state.session;
-    b.switchToGuest();
-    $('cloudHeading').textContent='Google cloud backup';
-    status('Not signed in · automatic saving is active in this browser','local');
+    setOwner(null)
+    if(window.BSCSEActiveUID)b.switchToGuest()
+    $('cloudHeading').textContent='Guest cloud backup'
+    status('Connecting guest backup…','checking')
+    ensureGuest()
     buttons();
   }
 },error=>{status('Authentication unavailable: '+errMsg(error),'error');buttons();});
 
-byId('busRouteSelect')?.addEventListener('change',event=>{
-  busPreference.route=String(event.target.value||'1');
-  busPreference.stop=0;
-  saveBusPreference();
-});
-byId('busStopSelect')?.addEventListener('change',event=>{
-  busPreference.stop=Number(event.target.value)||0;
-  saveBusPreference();
-});
+
+    }catch(error){
+      active=false
+      console.warn('Sync startup failed',error)
+      report('Cloud connection unavailable · retrying when online.')
+      clearTimeout(timer)
+      timer=setTimeout(start,Math.min(60000,2000*2**Math.min(attempt++,5)))
+    }
+  }
+  window.addEventListener('online',start)
+  start()
+})()
 </script>
 
 <style id="advising-mobile-layout-and-offered-columns-fix">
