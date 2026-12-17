@@ -30,7 +30,7 @@ button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid #cdd7df;pa
 </style>
 
 <style id="offered-catalogue-favourite-styles">
-@media(min-width:1101px){table{min-width:980px}}
+
 th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
 .favourite-cell{vertical-align:middle;}
 .section-favourite-toggle{display:inline-grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;margin:0 auto!important;border:1px solid transparent!important;border-radius:50%!important;background:transparent!important;color:#8b98a4!important;box-shadow:none!important;font:400 24px/1 system-ui,-apple-system,"Segoe UI",sans-serif!important;cursor:pointer!important;transition:color .14s ease,transform .14s ease,background .14s ease!important;}
@@ -223,42 +223,35 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
   }
 }
 </style>
-<style id="compact-catalogue">
-#compactSort {display:none}
-@media screen and (max-width:1100px) {
-  main .table-shell {overflow:visible;border:0!important;background:transparent!important;box-shadow:none;border-radius:0}
-  main .table-shell table, #courseRows {display:block;min-width:0;width:100%}
-  main .table-shell thead,.result-line>span:last-child{display:none}
-  #compactSort {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
-  #compactSort :is(select,button) {font:inherit;font-weight:650;background:var(--lens);color:var(--ink);border:1px solid var(--rim);border-radius:12px;corner-shape:superellipse(1.5);min-height:36px;padding:6px 9px}
-  #compactSort button {font-size:17px;line-height:1;min-width:36px}
-  main .result-line {align-items:center;flex-wrap:wrap;gap:6px;margin-block:10px}
-  #courseRows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
-  #courseRows tr {
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px;
-    grid-template-areas:"course course section fav" "time time time time" "faculty room seats seats";
-    align-items:center;gap:7px 5px;padding:10px 13px 12px;min-width:0;
-    background:var(--dense);color:var(--ink);border:1px solid var(--rim);
-    border-radius:20px;corner-shape:superellipse(1.5);box-shadow:var(--depth);
-    position:relative;
-  }
-  #courseRows tr td {min-width:0;width:auto;white-space:normal;overflow-wrap:anywhere;background:transparent;border:0;padding:0;text-align:left;font-weight:650;line-height:1.35}
-  #courseRows td::before {display:block;font-weight:550;font-size:11px;color:var(--muted);margin-bottom:2px}
-  #courseRows td:nth-child(1){grid-area:course;align-self:center;font-size:10px;font-weight:500;justify-self:start}
-  #courseRows td:nth-child(1)::before{content:"#";display:inline}
-  #courseRows td:nth-child(2){grid-area:course;margin-left:40px;font-size:17px;letter-spacing:-.025em;font-weight:780;color:var(--accent)}
-  #courseRows td:nth-child(3){grid-area:section;text-align:center}
-  #courseRows td:nth-child(3)::before{content:"Section"}
-  #courseRows td:nth-child(4){grid-area:faculty}
-  #courseRows td:nth-child(4)::before{content:"Faculty"}
-  #courseRows td:nth-child(5){grid-area:fav;justify-self:center}
-  #courseRows td:nth-child(6){grid-area:time;border-bottom:1px solid var(--line);padding-bottom:8px}
-  #courseRows td:nth-child(6)::before{content:"Time";display:inline;margin-right:8px}
-  #courseRows td:nth-child(7){grid-area:room}
-  #courseRows td:nth-child(7)::before{content:"Room"}
-  #courseRows td:nth-child(8){grid-area:seats;text-align:right}
-  #courseRows td:nth-child(8)::before{content:"Seats available"}
-  main .empty {background:var(--dense);border-radius:14px}
+<style id="fit-course-table">
+.short-cell{display:none}
+@media screen and (max-width:1100px){
+  main .table-shell{width:100%;min-width:0;border-radius:12px;overflow:clip}
+  main .table-shell table{width:100%;min-width:0;table-layout:fixed;font:clamp(8px,2.53vw,13px)/1.25 Arial,sans-serif;font-variant-numeric:tabular-nums}
+  main .table-shell :is(td,th){box-sizing:border-box;padding:3px 1px;white-space:normal;overflow-wrap:anywhere;text-align:center;vertical-align:middle}
+  main .table-shell th{height:36px;font-weight:700}
+  main .table-shell th button{display:block;width:100%;text-align:center;cursor:pointer}
+  main .table-shell th:nth-child(1){width:7%}
+  main .table-shell th:nth-child(2){width:15%}
+  main .table-shell th:nth-child(3){width:6%}
+  main .table-shell th:nth-child(4){width:11%}
+  main .table-shell th:nth-child(5){width:8.5%}
+  main .table-shell th:nth-child(6){width:28%}
+  main .table-shell th:nth-child(7){width:16%}
+  main .table-shell th:nth-child(8){width:8.5%}
+  main .table-shell td.favourite-cell{width:auto;padding-inline:0}
+  #courseRows .section-favourite-toggle{width:100%!important;max-width:32px;min-width:0!important;height:30px!important;font-size:20px!important}
+  .long-cell,th .sort{display:none}
+  .short-cell{display:inline}
+  #tableHead th[aria-sort]:not([aria-sort="none"]){box-shadow:inset 0 -2px var(--accent);color:var(--accent)}
+  #tableHead th[aria-sort]:not([aria-sort="none"]) .sort{display:block;font-size:7px;margin:0;line-height:1}
+  #courseRows td:nth-child(7){font-size:.94em}
+}
+@media screen and (max-width:650px){
+  body main{padding-inline:6px}
+  main .table-shell {border-radius:9px}
+  #courseRows td:nth-child(6){letter-spacing:-.02em}
+  #courseRows td:nth-child(2){letter-spacing:-.03em}
 }
 </style></head>
 <body><div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -276,7 +269,7 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
     <div class="search-wrap"><input id="searchInput" type="search" placeholder="Search course, section, faculty, time, room, or seats…" aria-label="Search offered courses"></div>
     <label class="page-size">Rows per page <select id="pageSize"><option>25</option><option>50</option><option>100</option><option>200</option><option value="all">All</option></select></label>
   </div>
-  <div class="result-line"><span id="resultCount" aria-live="polite">Showing all 4,009 sections</span><div id="compactSort"><label for="sortColumn">Sort by</label><select id="sortColumn"></select><button type="button" id="sortDirection"></button></div><span>Tip: select a column heading to sort</span></div>
+  <div class="result-line"><span id="resultCount" aria-live="polite">Showing all 4,009 sections</span><span>Tip: select a column heading to sort</span></div>
   <div class="table-shell"><table aria-label="Spring 2027 offered course sections"><thead><tr id="tableHead"></tr></thead><tbody id="courseRows"></tbody></table><div class="empty" id="emptyState" hidden>No offered courses match your search.</div></div>
   <div class="pagination"><span id="pageInfo" class="intro"></span><div class="page-buttons" id="pageButtons"></div></div>
   <p class="footnote">Catalogue data: NSU Offered Course List · Spring 2027. Available seats and schedules reflect the supplied export and may change.</p>
@@ -304,22 +297,22 @@ $('totalSections').textContent=courses.length.toLocaleString();
 $('uniqueCourses').textContent=new Set(courses.map(x=>x.Course)).size.toLocaleString();
 $('facultyCount').textContent=new Set(courses.map(x=>x.Faculty).filter(Boolean)).size.toLocaleString();
 
-$('sortColumn').innerHTML=columns.map(c=>'<option value="'+c+'">'+(c==='#'?'List order':c)+'</option>').join('');
-$('sortColumn').onchange=e=>{sortKey=e.target.value;sortDir=1;page=1;render()};
-$('sortDirection').onclick=()=>{sortDir*=-1;page=1;render()};
-function renderHead(){
- $('sortColumn').value=sortKey;
- $('sortDirection').textContent=sortDir===1?'↑':'↓';
- $('sortDirection').setAttribute('aria-label',sortDir===1?'Sort descending':'Sort ascending');
- $('tableHead').innerHTML=columns.map(c=>`<th scope="col" aria-sort="${sortKey===c?(sortDir===1?'ascending':'descending'):'none'}"><button type="button" data-sort="${c}">${c}<span class="sort">${sortKey===c?(sortDir===1?'▲':'▼'):'↕'}</span></button></th>`).join(''); }
+const shortLabels=['#','Course','Sec','Fac','♡','Time (24h)','Room','Seats'];
+function compactTime(value){
+ return value.replace(/(\d{2}):(\d{2}) ([AP])M/g,(_,hour,min,period)=>String(Number(hour)%12+(period==='P'?12:0)).padStart(2,'0')+':'+min).replace(' - ','–');
+}
+function dualLabel(full,short){
+ return '<span class="long-cell">'+escapeHTML(full)+'</span><span class="short-cell">'+escapeHTML(short)+'</span>';
+}
+function renderHead(){ $('tableHead').innerHTML=columns.map(c=>`<th scope="col" aria-sort="${sortKey===c?(sortDir===1?'ascending':'descending'):'none'}"><button type="button" data-sort="${c}" aria-label="Sort by ${c}" title="${c}">${dualLabel(c,shortLabels[columns.indexOf(c)])}<span class="sort">${sortKey===c?(sortDir===1?'▲':'▼'):'↕'}</span></button></th>`).join(''); }
 function compare(a,b,key){if(key==='Favourite')return Number(isFavourite(a.Course,a.Section))-Number(isFavourite(b.Course,b.Section));let x=a[key]??'',y=b[key]??'';if(key==='#'||key==='Section'||key==='Seats Available'){x=Number(x);y=Number(y);return x-y;}return String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});}
 function render(){
  const q=$('searchInput').value.trim().toLowerCase();
- filtered=courses.filter(row=>!q||searchableColumns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
+ filtered=courses.filter(row=>!q||compactTime(row.Time).toLowerCase().includes(q)||searchableColumns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
  filtered.sort((a,b)=>compare(a,b,sortKey)*sortDir);
  const sizeValue=$('pageSize').value;const size=sizeValue==='all'?Math.max(1,filtered.length):Number(sizeValue);const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);
  const start=(page-1)*size, slice=filtered.slice(start,start+size);
- $('courseRows').innerHTML=slice.map(row=>'<tr>'+columns.map(k=>k==='Favourite'?`<td class="favourite-cell">${favouriteButton(row)}</td>`:`<td>${escapeHTML(row[k]??'')}</td>`).join('')+'</tr>').join('');
+ $('courseRows').innerHTML=slice.map(row=>'<tr>'+columns.map(k=>k==='Favourite'?`<td class="favourite-cell">${favouriteButton(row)}</td>`:`<td>${k==='Time'?dualLabel(row[k],compactTime(row[k])):escapeHTML(row[k]??'')}</td>`).join('')+'</tr>').join('');
  $('emptyState').hidden=filtered.length!==0;
  $('resultCount').textContent=q?`${filtered.length.toLocaleString()} matching sections`:`Showing all ${filtered.length.toLocaleString()} sections`;
  $('pageInfo').textContent=filtered.length?`Showing ${(start+1).toLocaleString()}–${Math.min(start+size,filtered.length).toLocaleString()} of ${filtered.length.toLocaleString()}`:'No results';
