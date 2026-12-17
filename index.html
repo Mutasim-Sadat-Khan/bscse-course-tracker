@@ -6333,6 +6333,101 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 }
 </style>
 
+<style id="liquid-glass">
+@media screen {
+  html:root {
+    --ink:#102941; --muted:#40576e;
+    --sky:#e9f3ff; --aqua:#68e6d1aa; --blue:#69adff96; --violet:#bdabff91;
+    --pane:#ffffff70; --solid:#f1f8ff; --dense:#ffffffdf;
+    --rim:#ffffffce; --shine:#ffffffa6; --base:#ffffff18;
+    --shade:#183d6515; --accent:#066150; --ring:#075ec5;
+    --lens:linear-gradient(128deg,var(--shine),transparent 30%,var(--base) 75%,var(--shine)),var(--pane);
+    --depth:inset 0 1px 1px var(--rim),inset 0 -1px 2px var(--shine),0 1px 2px var(--shade),0 9px 26px -6px var(--shade);
+    --blur:blur(22px) saturate(155%);
+  }
+  html:root[data-theme="dark"] {
+    --ink:#f1f8ff; --muted:#c3d6e6;
+    --sky:#081426; --aqua:#00868388; --blue:#145cbb91; --violet:#6842b787;
+    --pane:#1122389e; --solid:#15283d; --dense:#122438ed;
+    --rim:#d6f3ff40; --shine:#c1deff1c; --base:#ffffff03;
+    --shade:#00091752; --accent:#9cf9dd; --ring:#8edfff;
+  }
+  html:root body {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    background:var(--sky)!important;
+  }
+  body::before {
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+    background:
+      radial-gradient(ellipse 95% 100% at 15% -38%,transparent 66%,var(--shine) 69%,transparent 69.3%),
+      radial-gradient(ellipse 95% 116% at 105% 124%,transparent 68%,var(--shine) 71%,transparent 71.3%),
+      radial-gradient(ellipse 60% 72% at 7% 27%,var(--aqua),transparent 91%),
+      radial-gradient(ellipse 50% 65% at 94% 10%,var(--violet),transparent 90%),
+      radial-gradient(ellipse 65% 65% at 66% 68%,var(--blue),transparent 89%),
+      var(--sky);
+  }
+  #courseHeading {font-family:inherit;font-weight:750;letter-spacing:-.04em;color:var(--ink);margin-top:18px}
+  html body main :is(.eyebrow,.department-title,.major-section-heading h2,.pill,.developer-credit){color:var(--accent)!important}
+  html body main :is(.intro,.department-help,.meter-caption,.metric:not(.primary) .label,.major-section-heading p,.save-guide,#cloudStatus){color:var(--muted)!important}
+  html body main :is(.metric,.cloud-account,.major-section,.plan-metric,.save-guide,.department-bar),
+  html body :is(.install-dialog,.cloud-dialog,.open-elect-menu,.course-timeline-tooltip) {
+    background:var(--lens)!important;border:1px solid var(--rim)!important;
+    box-shadow:var(--depth)!important;color:var(--ink)!important;
+  }
+  html body main :is(.metric,.cloud-account,.department-bar,.major-section-heading),
+  html body :is(.install-dialog,.cloud-dialog,.open-elect-menu,.course-timeline-tooltip) {
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  }
+  html body main .department-bar {padding:12px 16px;border-radius:23px;corner-shape:superellipse(1.5)}
+  html body main .major-section-heading {background:var(--lens)!important;border-color:var(--rim)}
+  html body main :is(.table-shell,.advising-selection-section,.bus-schedule-table-wrap,.course-timeline-scroll),
+  html body :is(.install-dialog,.cloud-dialog,.open-elect-menu,.course-timeline-tooltip) {
+    background:var(--dense)!important;border-color:var(--rim)!important;
+  }
+  html body :is(.theme-toggle,.install-app-btn,.developer-credit,.pill,#departmentSelect,.bus-schedule-controls select,.toolbar-actions button,.section-export-actions button,.cloud-actions button,.install-dialog button,.cloud-dialog button) {
+    background:var(--lens)!important;border:1px solid var(--rim)!important;
+    box-shadow:var(--depth)!important;color:var(--ink)!important;
+  }
+  html body main :is(.metric.primary,.major-section-number,.offered-courses-link,#connectBtn,.cloud-signin),
+  html body .cloud-dialog .primary,html body #installHelpDone {
+    background:radial-gradient(ellipse at top left,#ffffff36,transparent 60%),linear-gradient(115deg,#007962,#00596c 80%,#136d88)!important;
+    color:white!important;border-color:#cdfff980!important;
+    box-shadow:inset 0 1px 2px #ffffff78,inset 0 -2px 4px #002c4730,0 6px 18px -5px #004d6257!important;
+  }
+  html body main .metric.primary :is(strong,.label){color:white!important}
+  html body main .meter {background:#49688933;box-shadow:inset 0 1px 3px #001c4130,0 1px 0 var(--rim)}
+  #progressFill {background:linear-gradient(90deg,#008568,#14c8ad,#36aeef)}
+  html body select option {background:var(--solid);color:var(--ink)}
+  html body :is(button,a,select,input):focus-visible {outline:3px solid var(--ring)!important;outline-offset:2px}
+  @media (hover:hover) {
+    html body :is(.top-actions button,.offered-courses-link,.toolbar-actions button,.section-export-actions button,.cloud-actions button):enabled:hover,
+    html body .offered-courses-link:hover {filter:brightness(1.09);box-shadow:0 4px 15px var(--shade),inset 0 0 0 1px var(--rim)!important}
+  }
+  @media (max-width:650px) {
+    html body main .department-bar {padding:12px;border-radius:18px}
+    #courseHeading {font-size:26px;line-height:1.12}
+    html:root {--blur:blur(12px) saturate(135%)}
+  }
+  @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+    html:root,html:root[data-theme="dark"] {--blur:none;--lens:var(--solid);--dense:var(--solid);--depth:none}
+    body::before {display:none}
+  }
+}
+</style>
+<style id="glass-department-layout">
+@media screen {
+  #departmentTitle {font:700 21px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:-.025em}
+  #courseHeading {text-wrap:balance}
+  main .department-bar #departmentSelect {appearance:auto!important;padding-right:10px!important}
+}
+@media screen and (min-width:840px) {
+  html body main section.department-bar {display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center!important;gap:24px!important;padding:18px 22px}
+  main .department-bar .department-label-block {grid-area:1/1}
+  main .department-bar #departmentSelect {grid-area:1/2;width:100%!important;max-width:100%!important}
+  main .department-bar #viewOfferedCourses {grid-area:1/3}
+}
+</style>
+
 </body>
 </html>
 
