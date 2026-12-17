@@ -1692,7 +1692,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   }
   @keyframes drift {0%{transform:var(--a)} 48%{transform:var(--b)} 100%{transform:var(--c)}}
   .motion-control {
-    grid-area:2/1;align-self:center;position:relative;display:inline-grid;place-items:center;width:36px;height:36px;
+    align-self:center;position:relative;display:inline-grid;place-items:center;width:36px;height:36px;
     border:1px solid var(--rim);border-radius:50%;background:var(--lens);
     box-shadow:var(--depth);color:var(--ink);cursor:pointer;flex:none;
   }
@@ -1715,13 +1715,13 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
 <div class="top-actions">
 <span class="pill" id="trackerBadge">Offline course tracker</span>
 <span class="developer-credit">Developed by Mutasim Sadat Khan</span>
-<button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
+<div class="appearance"><button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
 <span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span>
 <span id="themeLabel">Dark mode</span>
 <span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span>
-</button>
+</button><label class="motion-control" title="Pause or resume background animation"><input type="checkbox" id="pauseAmbient" aria-label="Pause background animation"><span aria-hidden="true"></span></label></div>
 <button aria-label="Install course tracker app" class="install-app-btn" id="installAppBtn" title="Install this course tracker as an app" type="button"><span aria-hidden="true" class="install-app-icon">↓</span><span class="install-app-caption">Install app</span></button>
-<label class="motion-control" title="Pause or resume background animation"><input type="checkbox" id="pauseAmbient" aria-label="Pause background animation"><span aria-hidden="true"></span></label>
+
 </div>
 </div>
 <h1 id="courseHeading">Online Course Tracker and Pre-Advising</h1>
@@ -6490,7 +6490,28 @@ byId('busStopSelect')?.addEventListener('change',event=>{
 }
 </style>
 
-</body>
+<style>
+.appearance{display:inline-flex;flex:none;align-items:center;gap:7px;white-space:nowrap}
+.top-actions .appearance #themeToggle{margin:0}
+@media screen and (max-width:650px){
+  .appearance{gap:4px}
+  .appearance .motion-control{width:32px;height:32px}
+  .appearance .motion-control span{transform:scale(.87)}
+  .appearance #themeLabel{display:none}
+  .top-actions .appearance #themeToggle{gap:4px;min-height:32px;padding:5px 6px}
+}
+</style>
+<style>
+@media screen and (max-width:650px) {
+  main .topline .top-actions{display:grid!important;width:100%!important;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px!important}
+  main .top-actions .developer-credit{white-space:normal!important;min-width:0;text-align:center;padding:5px 3px!important;line-height:1.15}
+  main .top-actions #installAppBtn{grid-column:1/-1!important}
+  main .top-actions .pill{padding-inline:4px}
+}
+@media screen and (max-width:365px) {
+  main .top-actions .appearance .theme-icon{display:none}
+}
+</style></body>
 </html>
 
 
