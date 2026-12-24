@@ -2298,12 +2298,12 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch" aria-hidden="true"></span> Selected class</span>
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-bus-swatch" aria-hidden="true"></span> Bus pickup → NSU arrival</span>
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-return-swatch" aria-hidden="true"></span> Return departs NSU → 1-hour fade</span>
-      <span class="course-timeline-legend option-key"><i aria-hidden="true"></i> Alternative</span><span class="course-timeline-legend option-key lab-key"><i aria-hidden="true"></i> Lab</span><span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
+      <span class="course-timeline-legend option-key"><i aria-hidden="true"></i> Alternative</span><span class="course-timeline-legend option-key lab-key"><i aria-hidden="true"></i> Lab</span><span class="course-timeline-legend option-key conflict-key"><i aria-hidden="true"></i> Conflict</span><span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
     </div>
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
       <div class="course-timeline-grid" id="courseTimelineGrid"></div>
     </div>
-    <p id="timelineHint" aria-live="polite">Hold a class, drag to a green section and release to switch. Release away to cancel.</p>
+    <p id="timelineHint" aria-live="polite">Hold a class, then drag to a green class or blue lab. Release to switch. Red means unavailable.</p>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
   </div>
   <div class="toolbar-actions advising-export-actions section-export-actions course-timeline-export-actions" aria-label="Export course timeline">
@@ -6520,7 +6520,14 @@ onAuthStateChanged(auth,user=>{
   color:var(--option-ink);display:flex;justify-content:center;align-items:center;
   font:750 10px/1 system-ui;white-space:nowrap;overflow:hidden;
 }
-.timeline-option.lab {border-style:dashed}
+.course-timeline-content {--lab-line:#2468df;--lab-ink:#164eb3;--blocked-line:#d3313f;--blocked-ink:#a41726}
+[data-theme="dark"] .course-timeline-content {--lab-line:#70b5ff;--lab-ink:#b6d9ff;--blocked-line:#ff7984;--blocked-ink:#ffbac0}
+.timeline-option.lab {--option-line:var(--lab-line);--option-ink:var(--lab-ink)}
+.timeline-option.blocked,.option-key.conflict-key i {
+  border-color:var(--blocked-line);color:var(--blocked-ink);
+  background:color-mix(in srgb,var(--blocked-line) 13%,transparent);
+}
+.timeline-option.lab.blocked {border-left:4px solid var(--lab-line)}
 #courseTimelineGrid.dragging, #courseTimelineGrid.dragging .course-timeline-event {cursor:grabbing}
 .dragging .course-timeline-event.moving {opacity:.32}
 .timeline-option.linked {background:color-mix(in srgb,var(--option-line) 20%,transparent);box-shadow:inset 0 0 0 1px var(--option-line)}
@@ -6552,7 +6559,8 @@ onAuthStateChanged(auth,user=>{
 .course-timeline-content:not(:has(.previewing)) .option-key {display:none}
 .option-key i {width:20px;height:10px;box-sizing:border-box;border:2px solid #07844e;border-radius:4px}
 [data-theme="dark"] .option-key i {border-color:#54e69d}
-.option-key.lab-key i {border-style:dashed}
+.option-key.lab-key i {border-color:var(--lab-line)}
+.course-timeline-content:not(:has(.timeline-option.blocked)) .conflict-key {display:none}
 .course-timeline-content:not(:has(.timeline-option.lab)) .lab-key {display:none}
 @media(max-width:800px){
  .course-timeline-content:has(.previewing) .course-timeline-legend {font-size:11px}
@@ -6608,19 +6616,23 @@ onAuthStateChanged(auth,user=>{
     h.targets=[];
     const lab=chosen.labCourseCode;
     const slots=[];
-    let count=0;
+    let count=0,blockedCount=0;
     for(const row of offeredByCode.get(code)||[]){
       const section=String(row.Section).trim();
       if(section===String(chosen.section))continue;
       const paired=lab?validOffered.get(lab+'|'+section):null;
       if(lab&&!paired)continue;
-      if(findAdvisingConflict({courseCode:code,time:row.Time,labTime:paired?.Time},code))continue;
-      if(paired&&schedulesOverlap(row.Time,paired.Time))continue;
-      count++;
-      for(const session of [row,paired].filter(Boolean)){
-        const {days,start,end}=parseOfferedSchedule(session.Time);
+      // The lecture and lab move together, so either clash blocks every meeting.
+      const blocked=!!findAdvisingConflict({courseCode:code,time:row.Time,labTime:paired?.Time},code)
+        ||!!(paired&&schedulesOverlap(row.Time,paired.Time));
+      const meetings=[row,paired].filter(Boolean).map(session=>({session,time:parseOfferedSchedule(session.Time)}));
+      if(!meetings.some(m=>m.time))continue;
+      if(blocked)blockedCount++;else count++;
+      for(const {session,time} of meetings){
+        if(!time)continue;
+        const {days,start,end}=time;
         for(const day of days){
-          slots.push({day,start,end,course:session.Course,lab:session===paired,section});
+          slots.push({day,start,end,course:session.Course,lab:session===paired,section,blocked});
         }
       }
     }
@@ -6632,9 +6644,10 @@ onAuthStateChanged(auth,user=>{
     }
     const compact=box.clientWidth<900;
     hint.classList.add('preview-note');
-    hint.textContent=code+' · '+(count?count+' other conflict-free section'+(count===1?'':'s')+(lab?' · Dashed outlines show labs':''):'No other conflict-free sections');
-    if(!count)return;
-    if(h.id!=='keyboard')hint.textContent+=' · Drag to switch';
+    hint.textContent=code+' · '+(count?count+' available':'No other available sections')
+      +(blockedCount?' · '+blockedCount+' blocked in red':'');
+    if(!slots.length)return;
+    if(count&&h.id!=='keyboard')hint.textContent+=' · Drag to switch';
     const start=Number(timelineGrid.dataset.timelineStart),span=Number(timelineGrid.dataset.timelineEnd)-start;
     timelineGrid.classList.add('previewing');
     timelineGrid.classList.toggle('compact',compact);
@@ -6658,12 +6671,14 @@ onAuthStateChanged(auth,user=>{
         if(lane<0){lane=lanes.length;lanes.push([])}
         lanes[lane].push([slot.start,slot.end]);
         const marker=document.createElement('span');
-        marker.className='timeline-option'+(slot.lab?' lab':'');
+        marker.className='timeline-option'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
         const numbers=slot.section;
         const text=slot.course+' · '+numbers;
         marker.dataset.sections=numbers;
-        h.targets.push({marker,section:numbers,slot});
-        marker.setAttribute('aria-label',text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end));
+        if(slot.blocked){
+          marker.setAttribute('aria-disabled','true');
+        }else h.targets.push({marker,section:numbers,slot});
+        marker.setAttribute('aria-label',text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end)+(slot.blocked?' · Conflict, unavailable':''));
         const pixels=(slot.end-slot.start)/span*(box.clientWidth-(compact?40:140));
         marker.textContent=text.length*6+8<=pixels?text:numbers;
         marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;top:'+(8+lane*24)+'px;height:22px';
@@ -6701,6 +6716,11 @@ onAuthStateChanged(auth,user=>{
     // Never pull a drop off an existing class, including the original.
     const under=document.elementFromPoint(x,y);
     if(!timelineGrid.contains(under)||under.closest('.course-timeline-event'))return null;
+    // A nearby valid magnet must never capture a release on a red marker.
+    for(const marker of timelineGrid.querySelectorAll('.timeline-option.blocked')){
+      const r=marker.getBoundingClientRect();
+      if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return null;
+    }
     let best=null,score=Infinity;
     for(const target of h.targets){
       const r=target.marker.getBoundingClientRect();
@@ -6738,7 +6758,7 @@ onAuthStateChanged(auth,user=>{
       h.lift.textContent=next?.section||h.chosen.section;
       h.caption.textContent=next
         ?code+' · Sec '+next.section+' · '+formatCourseTimelineClock(next.slot.start)+' · Release to switch'
-        :code+' · Sec '+h.chosen.section+' · Drag to green';
+        :code+' · Sec '+h.chosen.section+' · Drag to an available section';
       h.captionWidth=h.caption.offsetWidth;
     }
     const r=next?.rect;
