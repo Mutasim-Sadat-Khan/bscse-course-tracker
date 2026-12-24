@@ -1836,17 +1836,26 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <script id="graphics-controller">
 (() => {
   const root=document.documentElement;
-  const key='nsu-graphics-v1', learned=key+'-learned';
+  const key='nsu-graphics-v1', learned=key+'-temporary-v2';
   const levels=['performance','balanced','high'];
   function read(k){try{return localStorage.getItem(k)}catch{return null}}
   function save(k,v){try{localStorage.setItem(k,v)}catch{}}
+  // Do not inherit permanent downgrades from the old resolution-based rules.
+  const retryAfter=15*60*1000;
+  let retryAt=0;
   function initial(){
-    const cached=read(learned)||read(key+'-android'); // Preserve earlier automatic choices.
-    if(levels.includes(cached))return cached;
-    const ram=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||0;
-    const pixels=screen.width*screen.height*devicePixelRatio**2;
-    if((ram && ram<=2)||(cores && cores<=2)||(ram && ram<=4 && cores && cores<=4))return 'performance';
-    return (!ram||ram>=8) && (!cores||cores>=6) && pixels<3500000?'high':'balanced';
+    retryAt=0;
+    const ram=navigator.deviceMemory;
+    if(ram>0 && ram<=2)return 'performance';
+    try{
+      const cached=JSON.parse(read(learned));
+      if(cached && ['balanced','performance'].includes(cached.level) &&
+          cached.until>Date.now() && cached.until<=Date.now()+retryAfter){
+        retryAt=cached.until;
+        return cached.level;
+      }
+    }catch{}
+    return 'high';
   }
   function preference(){const p=read(key);return levels.includes(p)?p:'auto'}
   let choice=preference(),level=choice==='auto'?initial():choice;
@@ -1867,7 +1876,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     });
     display();
     // Short samples only. A slow interaction must recur before we lower quality.
-    let frame=0, slow=0, cooldown=0, previous=0, gaps=[], activeUntil=0, lastSample=0;
+    let frame=0, slow=0, cooldown=performance.now()+3000, previous=0, gaps=[], activeUntil=0, lastSample=0;
     function cancel(){
       cancelAnimationFrame(frame);frame=0;previous=0;gaps=[];slow=0;activeUntil=0;
     }
@@ -1878,6 +1887,8 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     }
     panel.addEventListener('change',e=>{
       choice=e.target.value;save(key,choice);
+      // Explicitly returning to Automatic requests a fresh measurement.
+      if(choice==='auto')save(learned,'');
       apply(choice==='auto'?initial():choice);
     });
     function sync(){
@@ -1892,18 +1903,24 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       if(previous && now>previous)gaps.push(Math.min(200,now-previous));
       previous=now;
       const span=gaps.reduce((a,b)=>a+b,0);
-      if(span>=850){
+      if(span>=1000){
         // Estimate the frame interval from the fastest 20%, capped at a 60 Hz target.
         const sorted=gaps.slice().sort((a,b)=>a-b);
         const interval=Math.max(1000/60,sorted[Math.floor(sorted.length*.2)]);
         const fps=gaps.length*1000/span;
         const missed=gaps.filter(g=>g>interval*1.65).length/gaps.length;
-        const bad=fps<(level==='high'?50:35)||missed>.22;
+        // A consistent 30 Hz cadence is common in power-saving modes.
+        // Only react to sustained low throughput or frequent uneven frames.
+        const bad=level==='high'
+          ? fps<26 || (fps<38 && missed>.35)
+          : fps<21 || (fps<28 && missed>.4);
         slow=bad?slow+1:0;
         gaps=[];lastSample=now;
-        if(slow>=2){
+        if(slow>=3){
           const next=level==='high'?'balanced':'performance';
-          save(learned,next);apply(next);if(next==='balanced')setTimeout(monitor,1200);return;
+          retryAt=Date.now()+retryAfter;
+          save(learned,JSON.stringify({level:next,until:retryAt}));
+          apply(next);if(next==='balanced')setTimeout(monitor,1200);return;
         }
       }
       if(now<activeUntil)frame=requestAnimationFrame(sample);
@@ -1911,14 +1928,20 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     }
     function monitor(){
       const now=performance.now();
-      if(choice!=='auto'||level==='performance'||document.hidden||panel.open||now<cooldown)return;
+      if(choice!=='auto'||document.hidden||panel.open||now<cooldown)return;
+      if(retryAt && Date.now()>=retryAt){
+        apply(initial());
+        setTimeout(monitor,1200);
+        return;
+      }
+      if(level==='performance')return;
       if(now-lastSample>15000)slow=0;
-      activeUntil=now+2000;
+      activeUntil=now+3500;
       if(!frame)frame=requestAnimationFrame(sample);
     }
     document.addEventListener('visibilitychange',cancel);
     for(const name of ['scroll','pointerdown','input'])window.addEventListener(name,monitor,{capture:true,passive:true});
-    setTimeout(monitor,1400);
+    setTimeout(monitor,3500);
   });
 })();
 </script>
