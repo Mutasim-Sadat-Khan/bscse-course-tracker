@@ -1740,7 +1740,126 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   main .meter-caption{font-size:clamp(10px,2.75vw,12px);gap:4px}
   #courseTable tfoot #footerCompleted {font-size:clamp(13px,3.9vw,18px)!important}
 }
-</style></head>
+</style><style id="android-ambient-style">
+  .ambient-field.android-ambient i {display:none;animation:none}
+  .ambient-field canvas {display:block;width:100%;height:100%}
+</style>
+<script id="android-ambient">
+(() => {
+  if (navigator.userAgentData?.platform !== 'Android' && !/Android/i.test(navigator.userAgent)) return;
+  document.addEventListener('DOMContentLoaded', () => {
+    const field = document.querySelector('.ambient-field');
+    const pause = document.getElementById('pauseAmbient');
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !field || !pause || !window.ResizeObserver) return;
+
+    // Only the smooth color field is downsampled. Glass, text and controls stay native.
+    const motion = matchMedia('screen and (prefers-reduced-motion:no-preference) and (forced-colors:none)');
+    const solid = matchMedia('(prefers-reduced-transparency:reduce)');
+    let layers, palette, elapsed = 0, last = 0, timer, resume, busy = false;
+    function readLayer(node) {
+      const css = getComputedStyle(node);
+      const value = key => css.getPropertyValue('--' + key).trim();
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 256;
+      const brush = sprite.getContext('2d');
+      const gradient = brush.createRadialGradient(128,128,0,128,128,128);
+      const color = value('tone');
+      gradient.addColorStop(0,color);
+      gradient.addColorStop(.36,color + 'b8');
+      gradient.addColorStop(1,color + '00');
+      brush.fillStyle = gradient;
+      brush.fillRect(0,0,256,256);
+      // Read translate(%), rotate(deg) and scale from the existing drift keyframes.
+      const frames = ['a','b','c'].map(key => value(key).match(/-?[\d.]+/g).map(Number));
+      return {sprite, frames, opacity:Number(css.opacity), period:parseFloat(value('period'))*1000,
+        x:parseFloat(value('x'))/100, y:parseFloat(value('y'))/100};
+    }
+    function ease(x) {
+      // CSS ease-in-out, cubic-bezier(.42,0,.58,1)
+      let lo = 0, hi = 1, t;
+      for (let i=0; i<14; i++) {
+        t = (lo+hi)/2;
+        if (t*(1.26+t*(-.78+.52*t)) < x) lo=t;
+        else hi=t;
+      }
+      return t*t*(3-2*t);
+    }
+    function draw() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0,0,w,h);
+      for (const layer of layers) {
+        const p = 1-Math.abs(1-(elapsed/layer.period)%2);
+        const k = p < .48 ? 0 : 1;
+        const f = ease(k ? (p-.48)/.52 : p/.48);
+        const [x,y,angle,sx,sy] = layer.frames[k].map((v,i)=>v+(layer.frames[k+1][i]-v)*f);
+        ctx.save();
+        ctx.globalAlpha = layer.opacity;
+        ctx.translate(w*(layer.x+.96*(.5+x/100)),h*(layer.y+1.15*(.5+y/100)));
+        ctx.rotate(angle*Math.PI/180);
+        ctx.scale(.96*w*sx,1.15*h*sy);
+        ctx.drawImage(layer.sprite,-.5,-.5,1,1);
+        ctx.restore();
+      }
+    }
+    function stop() {
+      clearTimeout(timer);
+      last = 0;
+    }
+    function update() {
+      stop();
+      if (document.hidden || busy || !motion.matches || solid.matches) return;
+      const width = field.clientWidth, height = field.clientHeight;
+      if (!width || !height) return;
+      const scale = Math.min(.5,512/Math.max(width,height));
+      const w = Math.round(width*scale), h = Math.round(height*scale);
+      if (canvas.width !== w || canvas.height !== h) {canvas.width = w; canvas.height = h;}
+      try {
+        const theme = document.documentElement.dataset.theme;
+        if (!layers || palette !== theme) {
+          layers = Array.from(field.querySelectorAll('i'),readLayer);
+          palette = theme;
+        }
+        draw();
+      } catch {
+        field.classList.remove('android-ambient');
+        canvas.remove();
+        return;
+      }
+      if (!canvas.isConnected) field.append(canvas);
+      field.classList.add('android-ambient');
+      if (pause.checked) return;
+      last = performance.now();
+      function tick() {
+        const now = performance.now();
+        elapsed += Math.min(100,now-last);
+        last = now;
+        draw();
+        timer = setTimeout(tick,50);
+      }
+      timer = setTimeout(tick,50);
+    }
+    // Keep a still frame behind the glass during gestures and inertial scrolling.
+    function hold() {
+      if (!busy) {busy = true; stop();}
+      clearTimeout(resume);
+      resume = setTimeout(() => {busy = false; update();},180);
+    }
+    for (const event of ['scroll','touchmove']) {
+      window.addEventListener(event,hold,{passive:true,capture:true});
+    }
+    pause.addEventListener('change',update);
+    document.addEventListener('visibilitychange',update);
+    motion.addEventListener('change',update);
+    solid.addEventListener('change',update);
+    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    new ResizeObserver(update).observe(field);
+    update();
+  });
+})();
+</script>
+</head>
 <body>
 <div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
@@ -3344,6 +3463,8 @@ function loadProgress() {
 }
 function makePortableHtml(snapshot) {
   const copy = document.documentElement.cloneNode(true);
+  copy.querySelector('.ambient-field canvas')?.remove();
+  copy.querySelector('.ambient-field')?.classList.remove('android-ambient');
   copy.querySelector('#embedded-state').textContent = JSON.stringify(snapshot).replace(/</g,'\\u003c');
   copy.querySelector('#courseRows').replaceChildren();
   copy.querySelector('#preAdvRows').replaceChildren();
