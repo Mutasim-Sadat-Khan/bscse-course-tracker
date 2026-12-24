@@ -6444,8 +6444,8 @@ onAuthStateChanged(auth,user=>{
       box-shadow:none!important;
       color:transparent!important;
       cursor:ew-resize;
-      /* Horizontal drags scrub the time. Vertical swipes scroll the page. */
-      touch-action:pan-y pinch-zoom;
+      /* Only drags starting on this handle own both axes. Keep the surrounding timeline scrollable. */
+      touch-action:none;
       pointer-events:auto;
       -webkit-tap-highlight-color:transparent;
     }
@@ -6688,7 +6688,7 @@ onAuthStateChanged(auth,user=>{
     timelineGrid.addEventListener('pointerdown',event=>{
       const handle=event.target instanceof Element?event.target.closest('.course-timeline-playhead-handle'):null;
       if(handle){
-        if(event.pointerType!=='touch')event.preventDefault();
+        event.preventDefault();
         activeScrubPointerId=event.pointerId;
         activeScrubHandle=handle;
         const playhead=handle.closest('.course-timeline-playhead');
