@@ -1,5 +1,5 @@
 const prefix='bscse-shell-'+self.registration.scope;
-const version=prefix+'v9';
+const version=prefix+'v10';
 const pages=['index.html','offered-courses.html'];
 const assets=['manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 const absolute=file=>new URL(file,self.registration.scope).href;

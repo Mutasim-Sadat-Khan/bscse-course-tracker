@@ -1413,7 +1413,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-legend{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;font-weight:750;}
   .course-timeline-legend-swatch{width:20px;height:10px;border-radius:calc(4px * var(--tracker-curve-scale, 1));background:linear-gradient(135deg,#168452,#36b879);box-shadow:0 1px 4px rgba(18,110,69,.2);}
   .course-timeline-range{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid #c8e5d3;border-radius:999px;background:#edf7f0;color:#176440;font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;}
-  .course-timeline-scroll{width:100%;overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);border-radius:calc(12px * var(--tracker-curve-scale, 1));background:var(--light);overscroll-behavior-x:contain;overscroll-behavior-y:none;scrollbar-width:thin;touch-action:pan-x pan-y;}
+  .course-timeline-scroll{width:100%;overflow-x:auto;overflow-y:hidden;border:1px solid var(--line);border-radius:calc(12px * var(--tracker-curve-scale, 1));background:var(--light);overscroll-behavior-x:contain;overscroll-behavior-y:auto;scrollbar-width:thin;touch-action:auto;}
   .course-timeline-grid{position:relative;min-width:1080px;padding:0 12px 8px;}
   .course-timeline-axis-row,.course-timeline-day-row{display:grid;grid-template-columns:116px minmax(0,1fr);}
   .course-timeline-axis-row{height:52px;border-bottom:1px solid var(--line);}
@@ -6444,7 +6444,8 @@ onAuthStateChanged(auth,user=>{
       box-shadow:none!important;
       color:transparent!important;
       cursor:ew-resize;
-      touch-action:none;
+      /* Horizontal drags scrub the time. Vertical swipes scroll the page. */
+      touch-action:pan-y pinch-zoom;
       pointer-events:auto;
       -webkit-tap-highlight-color:transparent;
     }
@@ -6687,7 +6688,7 @@ onAuthStateChanged(auth,user=>{
     timelineGrid.addEventListener('pointerdown',event=>{
       const handle=event.target instanceof Element?event.target.closest('.course-timeline-playhead-handle'):null;
       if(handle){
-        event.preventDefault();
+        if(event.pointerType!=='touch')event.preventDefault();
         activeScrubPointerId=event.pointerId;
         activeScrubHandle=handle;
         const playhead=handle.closest('.course-timeline-playhead');
