@@ -6510,7 +6510,6 @@ onAuthStateChanged(auth,user=>{
 .course-timeline-event {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
-#courseTimelineGrid.previewing {min-width:0;width:100%;box-sizing:border-box}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
 .previewing .course-timeline-day-row {min-height:var(--preview-height,38px)}
 .previewing .course-timeline-event {transition:none!important}
@@ -6543,17 +6542,6 @@ onAuthStateChanged(auth,user=>{
 @media print {.timeline-lift,.timeline-caption {display:none!important}}
 #timelineHint {font:500 12px/1.45 system-ui;color:var(--muted);margin:8px 0 0}
 #timelineHint.preview-note {color:var(--accent);font-weight:700}
-.previewing.compact {padding-inline:3px}
-.previewing.compact :is(.course-timeline-axis-row,.course-timeline-day-row){grid-template-columns:32px minmax(0,1fr)}
-.previewing.compact :is(.course-timeline-axis-label,.course-timeline-day-label){padding:0 2px;font-size:10px}
-.previewing.compact .course-timeline-day-label {font-size:0}
-.previewing.compact .course-timeline-day-label::before{content:attr(data-short);font-size:10px}
-.previewing.compact .course-timeline-hour {font-size:9px}
-.previewing.compact .course-timeline-hour:not(:nth-last-child(3n+2)):not(.is-first) {display:none}
-.previewing.compact .course-timeline-period-label {font-size:8px;letter-spacing:0}
-.previewing.compact .course-timeline-event {padding:0 1px;font-size:0;justify-content:center}
-.previewing.compact .course-timeline-event::before {content:attr(data-short);font-size:9px}
-.previewing.compact .timeline-option {font-size:9px;border-width:1.5px;border-radius:5px}
 @media print {#timelineHint,.timeline-option {display:none!important}}
 .course-timeline-content:has(.previewing) .course-timeline-legend:not(:first-child):not(.option-key) {display:none}
 .course-timeline-content:not(:has(.previewing)) .option-key {display:none}
@@ -6601,7 +6589,7 @@ onAuthStateChanged(auth,user=>{
     if(h.id!=='keyboard'&&h.node.hasPointerCapture(h.id))h.node.releasePointerCapture(h.id);
     if(!h.visible)return;
     suppressTarget=h.node;suppressUntil=Date.now()+800;
-    timelineGrid.classList.remove('previewing','compact');
+    timelineGrid.classList.remove('previewing');
     timelineGrid.querySelectorAll('.timeline-option,.preview-friday').forEach(el=>el.remove());
     timelineGrid.querySelectorAll('.course-timeline-day-row').forEach(el=>el.style.removeProperty('--preview-height'));
     timelineGrid.parentElement.scrollLeft=h.scroll;
@@ -6642,7 +6630,7 @@ onAuthStateChanged(auth,user=>{
     if(h.id!=='keyboard'){
       try{h.node.setPointerCapture(h.id)}catch{}
     }
-    const compact=box.clientWidth<900;
+
     hint.classList.add('preview-note');
     hint.textContent=code+' · '+(count?count+' available':'No other available sections')
       +(blockedCount?' · '+blockedCount+' blocked in red':'');
@@ -6650,7 +6638,7 @@ onAuthStateChanged(auth,user=>{
     if(count&&h.id!=='keyboard')hint.textContent+=' · Drag to switch';
     const start=Number(timelineGrid.dataset.timelineStart),span=Number(timelineGrid.dataset.timelineEnd)-start;
     timelineGrid.classList.add('previewing');
-    timelineGrid.classList.toggle('compact',compact);
+    const trackWidth=referenceTrack().clientWidth;
     if(slots.some(s=>s.day==='F')&&!timelineGrid.querySelector('[data-day=F]')){
       const friday=timelineGrid.querySelector('.course-timeline-day-row').cloneNode(true);
       friday.classList.add('preview-friday');
@@ -6661,8 +6649,7 @@ onAuthStateChanged(auth,user=>{
     }
     for(const track of timelineGrid.querySelectorAll('.course-timeline-track')){
       const day=track.parentElement;
-      const label=day.querySelector('.course-timeline-day-label');
-      label.dataset.short=label.textContent.slice(0,3);
+
       const events=[...track.querySelectorAll('.course-timeline-event')];
       const lanes=[events.map(e=>[+e.dataset.startMinute,+e.dataset.endMinute])];
       const options=slots.filter(s=>s.day===track.dataset.day).sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -6679,7 +6666,7 @@ onAuthStateChanged(auth,user=>{
           marker.setAttribute('aria-disabled','true');
         }else h.targets.push({marker,section:numbers,slot});
         marker.setAttribute('aria-label',text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end)+(slot.blocked?' · Conflict, unavailable':''));
-        const pixels=(slot.end-slot.start)/span*(box.clientWidth-(compact?40:140));
+        const pixels=(slot.end-slot.start)/span*trackWidth;
         marker.textContent=text.length*6+8<=pixels?text:numbers;
         marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;top:'+(8+lane*24)+'px;height:22px';
         track.append(marker);
@@ -6740,6 +6727,16 @@ onAuthStateChanged(auth,user=>{
     if(hold!==h)return;
     const dt=Math.min(.032,Math.max(0,(now-h.last)/1000));
     h.last=now;
+    // Keep the regular timeline scale. Pan only after dragging to a side.
+    const box=timelineGrid.parentElement;
+    if(box.scrollWidth>box.clientWidth){
+      const view=box.getBoundingClientRect();
+      const inset=Math.min(40,view.width*.12);
+      const side=Math.max(0,h.cx-view.right+inset)-Math.max(0,view.left+inset-h.cx);
+      if(side&&h.cy>=view.top&&h.cy<=view.bottom){
+        box.scrollLeft+=Math.sign(side)*Math.min(520,Math.abs(side)*13)*dt;
+      }
+    }
     const edge=Math.min(54,innerHeight*.1);
     const speed=Math.max(0,h.cy-innerHeight+edge)-Math.max(0,edge-h.cy);
     if(speed){
