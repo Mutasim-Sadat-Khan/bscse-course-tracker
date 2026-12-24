@@ -6522,12 +6522,12 @@ onAuthStateChanged(auth,user=>{
 }
 .course-timeline-content {--lab-line:#2468df;--lab-ink:#164eb3;--blocked-line:#d3313f;--blocked-ink:#a41726}
 [data-theme="dark"] .course-timeline-content {--lab-line:#70b5ff;--lab-ink:#b6d9ff;--blocked-line:#ff7984;--blocked-ink:#ffbac0}
-.timeline-option.lab {--option-line:var(--lab-line);--option-ink:var(--lab-ink)}
+.timeline-option.lab:not(.blocked) {--option-line:var(--lab-line);--option-ink:var(--lab-ink)}
 .timeline-option.blocked,.option-key.conflict-key i {
   border-color:var(--blocked-line);color:var(--blocked-ink);
   background:color-mix(in srgb,var(--blocked-line) 13%,transparent);
 }
-.timeline-option.lab.blocked {border-left:4px solid var(--lab-line)}
+
 #courseTimelineGrid.dragging, #courseTimelineGrid.dragging .course-timeline-event {cursor:grabbing}
 .dragging .course-timeline-event.moving {opacity:.32}
 .timeline-option.linked {background:color-mix(in srgb,var(--option-line) 20%,transparent);box-shadow:inset 0 0 0 1px var(--option-line)}
