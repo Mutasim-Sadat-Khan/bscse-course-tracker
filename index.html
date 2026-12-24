@@ -2903,17 +2903,20 @@ function renderOfferedSections(course,animateExpand=false){
     const sameLabFaculty=!paired||!selectedLabFaculty||!rowLabFaculty||selectedLabFaculty===rowLabFaculty;
     const isSelected=!!selected&&sameSection&&sameTime&&sameFaculty&&sameLabSection&&sameLabTime&&sameLabFaculty;
     const candidate={courseCode:code,time:rowTime,labTime};
-    const conflict=isSelected?null:findAdvisingConflict(candidate);
+    // As in selectOfferedSection, replacing a section frees its existing times.
+    const conflict=isSelected?null:findAdvisingConflict(candidate,code);
     const isConflict=!!conflict&&!conflict.unknown;
     const isUnknown=!!conflict&&conflict.unknown;
     const isUnavailable=isConflict||isUnknown;
-    const rowShade=paired?`plan-offered-pair-${Math.floor(rowIndex)%2===0?'a':'b'}`:'';
+    // Alternate only neutral pairs. Selected, conflicting and unknown rows own their colors.
+    const rowShade=paired&&!isSelected&&!isUnavailable?`plan-offered-pair-${Math.floor(rowIndex)%2===0?'a':'b'}`:'';
     const rowClass=[isSelected?'is-advising-selected':isConflict?'is-advising-conflict':isUnknown?'is-advising-unknown':'',rowShade].filter(Boolean).join(' ');
-    const button=`<button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':isUnavailable?'Unavailable due to schedule conflict':'Select section')}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button>`;
+    const status=isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`;
+    const button=`<button type="button" class="offered-select-btn${isSelected?' selected':''}${isConflict?' conflict':''}${isUnavailable?' unavailable':''}" data-select-offered="1" data-course-code="${esc(code)}" data-section="${esc(section)}" aria-label="${esc(isSelected?'Remove selected section':status)}" aria-pressed="${isSelected}" ${isUnavailable?'disabled':''}>${isSelected?'×':isUnavailable?'∕':'+'}</button>`;
     const favouriteButton=favouriteSectionButtonMarkup(code,section);
-    const lectureRow=`<tr class="${rowClass}" title="${esc(isSelected?`Selected ${code} section ${section}`:isConflict?`Unavailable: conflicts with ${conflict.item.courseCode} section ${conflict.item.section}`:isUnknown?'Unavailable: schedule is TBA or cannot be verified':`Select ${code} section ${section}`)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td>${paired?`<td rowspan="2" class="plan-favourite-cell">${favouriteButton}</td>`:`<td class="plan-favourite-cell">${favouriteButton}</td>`}${paired?'':`<td>${button}</td>`}</tr>`;
+    const lectureRow=`<tr class="${rowClass}" title="${esc(status)}"><td>${esc(section)}</td><td>${esc(row.Faculty)}</td><td>${esc(rowTime)}</td>${paired?`<td rowspan="2" class="plan-favourite-cell">${favouriteButton}</td>`:`<td class="plan-favourite-cell">${favouriteButton}</td>`}${paired?'':`<td>${button}</td>`}</tr>`;
     if(!paired)return lectureRow;
-    const labRowHtml=`<tr class="${rowClass} plan-offered-lab-row" title="${esc(`${labCode} lab section ${section}`)}"><td>${esc(section)} <span class="plan-lab-label">(lab)</span></td><td>${esc(labRow.Faculty)}</td><td>${esc(labTime)}</td></tr>`;
+    const labRowHtml=`<tr class="${rowClass} plan-offered-lab-row" title="${esc(`${labCode} lab section ${section} · ${status}`)}"><td>${esc(section)} <span class="plan-lab-label">(lab)</span></td><td>${esc(labRow.Faculty)}</td><td>${esc(labTime)}</td></tr>`;
     return `${lectureRow.replace('</tr>','')}<td rowspan="2" class="plan-offered-pair-action">${button}</td></tr>${labRowHtml}`;
   }).join('')}</tbody></table></div></div></td></tr>`;
 }
@@ -3096,7 +3099,7 @@ function selectOfferedSection(code,section){
   const conflict=findAdvisingConflict(item,code);
   if(conflict){
     if(conflict.unknown){announcePlan(`Cannot add ${code} section ${section}: the lecture or lab time, or another selected course's time, is TBA/unsupported, so a clash cannot be ruled out.`,'error');return;}
-    announcePlan(`${code}${labCode?' + '+labCode:''} section ${section} conflicts with ${conflict.item.courseCode} section ${conflict.item.section} (${conflict.item.time}). Choose a different section.`,'error');
+    announcePlan(`${code}${labCode?' + '+labCode:''} section ${section} conflicts with ${conflict.item.courseCode} section ${conflict.item.section} (${conflict.overlapTime}). Choose a different section.`,'error');
     return;
   }
   if(existing>=0)advisingSelections.splice(existing,1,item);else advisingSelections.push(item);
@@ -3466,7 +3469,7 @@ function findAdvisingConflict(candidate,ignoreCourseCode=null){
     for(const time of currentTimes)if(!parseOfferedSchedule(time))return {unknown:true,item:current};
     for(const candidateTime of candidateTimes){
       for(const currentTime of currentTimes){
-        if(schedulesOverlap(candidateTime,currentTime))return {unknown:false,item:current};
+        if(schedulesOverlap(candidateTime,currentTime))return {unknown:false,item:current,overlapTime:currentTime};
       }
     }
   }
@@ -6016,7 +6019,7 @@ onAuthStateChanged(auth,user=>{
 
 
 <style id="paired-offered-section-row-shading">
-/* Keep each lecture/lab pair visually grouped, then alternate the shade per pair. */
+/* Only neutral pairs get these classes. Both rows share the same state. */
 .plan-offered-table tr.plan-offered-pair-a:not(.is-advising-selected) td{background:#fff!important;}
 .plan-offered-table tr.plan-offered-pair-b:not(.is-advising-selected) td{background:#f3f7f5!important;}
 [data-theme="dark"] .plan-offered-table tr.plan-offered-pair-a:not(.is-advising-selected) td{background:#1c2c3b!important;}
