@@ -2285,11 +2285,12 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch" aria-hidden="true"></span> Selected class</span>
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-bus-swatch" aria-hidden="true"></span> Bus pickup → NSU arrival</span>
       <span class="course-timeline-legend"><span class="course-timeline-legend-swatch course-timeline-return-swatch" aria-hidden="true"></span> Return departs NSU → 1-hour fade</span>
-      <span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
+      <span class="course-timeline-legend option-key"><i aria-hidden="true"></i> Alternative</span><span class="course-timeline-legend option-key lab-key"><i aria-hidden="true"></i> Lab</span><span class="course-timeline-range" id="courseTimelineRange">6:00 AM – 10:10 PM</span>
     </div>
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
       <div class="course-timeline-grid" id="courseTimelineGrid"></div>
     </div>
+    <p id="timelineHint" aria-live="polite">Hold a class to preview conflict-free sections in green. Release to return.</p>
     <p class="course-timeline-empty" id="courseTimelineEmpty">No offered sections selected yet. Add courses to Advising Course Selection to see your weekly timeline.</p>
   </div>
   <div class="toolbar-actions advising-export-actions section-export-actions course-timeline-export-actions" aria-label="Export course timeline">
@@ -2953,6 +2954,7 @@ function formatCourseTimelineClock(minutes,includeMinutes=true){
 }
 function renderCourseTimeline(){
   const grid=byId('courseTimelineGrid');
+  grid?.dispatchEvent(new Event('timeline-refresh'));
   const empty=byId('courseTimelineEmpty');
   const range=byId('courseTimelineRange');
   if(!grid)return;
@@ -3008,6 +3010,7 @@ function renderCourseTimeline(){
       for(const dayCode of parsed.days){
         if(!byDay.has(dayCode))continue;
         byDay.get(dayCode).push({
+          owner:item.courseCode,
           code:String(session.code||item.courseCode||''),
           section:String(session.section||''),
           room:String(session.room||''),
@@ -3045,7 +3048,7 @@ function renderCourseTimeline(){
       const tooltipRoom=event.room?`Room ${event.room}`:'';
       const accessibleDetails=[tooltipTitle,tooltipTime,tooltipRoom].filter(Boolean).join('. ');
       const label=event.section?`${event.code} · ${event.section}`:event.code;
-      return `<div class="course-timeline-event" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-start-minute="${event.start}" data-end-minute="${event.end}" data-tooltip-title="${esc(tooltipTitle)}" data-tooltip-line="${esc(tooltipTime)}" data-tooltip-extra="${esc(tooltipRoom)}" aria-label="${esc(accessibleDetails)}" tabindex="0">${esc(label)}</div>`;
+      return `<div class="course-timeline-event" data-owner="${esc(event.owner)}" data-short="${esc(event.section)}" aria-describedby="timelineHint" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-start-minute="${event.start}" data-end-minute="${event.end}" data-tooltip-title="${esc(tooltipTitle)}" data-tooltip-line="${esc(tooltipTime)}" data-tooltip-extra="${esc(tooltipRoom)}" aria-label="${esc(accessibleDetails)}" tabindex="0">${esc(label)}</div>`;
     }).join('');
 
     let busBar='';
@@ -3074,7 +3077,7 @@ function renderCourseTimeline(){
 
     return `<div class="course-timeline-day-row ${rowTone}" style="height:${rowHeight}px">
       <div class="course-timeline-day-label">${dayName}</div>
-      <div class="course-timeline-track">${periodBands}${gridlines}${blocks}${busBar}${returnMarker}</div>
+      <div class="course-timeline-track" data-day="${dayCode}">${periodBands}${gridlines}${blocks}${busBar}${returnMarker}</div>
     </div>`;
   }).join('');
 
@@ -6485,6 +6488,45 @@ onAuthStateChanged(auth,user=>{
   }
 </style>
 
+<style id="timeline-options">
+.course-timeline-event {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
+[data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
+#courseTimelineGrid.previewing {min-width:0;width:100%;box-sizing:border-box}
+.previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
+.previewing .course-timeline-day-row {min-height:var(--preview-height,38px)}
+.previewing .course-timeline-event {transition:none!important}
+.timeline-option {
+  position:absolute;box-sizing:border-box;z-index:3;pointer-events:none;
+  border:2px solid var(--option-line);border-radius:8px;corner-shape:superellipse(1.5);
+  color:var(--option-ink);display:flex;justify-content:center;align-items:center;
+  font:750 10px/1 system-ui;white-space:nowrap;overflow:hidden;
+}
+.timeline-option.lab {border-style:dashed}
+#timelineHint {font:500 12px/1.45 system-ui;color:var(--muted);margin:8px 0 0}
+#timelineHint.preview-note {color:var(--accent);font-weight:700}
+.previewing.compact {padding-inline:3px}
+.previewing.compact :is(.course-timeline-axis-row,.course-timeline-day-row){grid-template-columns:32px minmax(0,1fr)}
+.previewing.compact :is(.course-timeline-axis-label,.course-timeline-day-label){padding:0 2px;font-size:10px}
+.previewing.compact .course-timeline-day-label {font-size:0}
+.previewing.compact .course-timeline-day-label::before{content:attr(data-short);font-size:10px}
+.previewing.compact .course-timeline-hour {font-size:9px}
+.previewing.compact .course-timeline-hour:not(:nth-last-child(3n+2)):not(.is-first) {display:none}
+.previewing.compact .course-timeline-period-label {font-size:8px;letter-spacing:0}
+.previewing.compact .course-timeline-event {padding:0 1px;font-size:0;justify-content:center}
+.previewing.compact .course-timeline-event::before {content:attr(data-short);font-size:9px}
+.previewing.compact .timeline-option {font-size:9px;border-width:1.5px;border-radius:5px}
+@media print {#timelineHint,.timeline-option {display:none!important}}
+.course-timeline-content:has(.previewing) .course-timeline-legend:not(:first-child):not(.option-key) {display:none}
+.course-timeline-content:not(:has(.previewing)) .option-key {display:none}
+.option-key i {width:20px;height:10px;box-sizing:border-box;border:2px solid #07844e;border-radius:4px}
+[data-theme="dark"] .option-key i {border-color:#54e69d}
+.option-key.lab-key i {border-style:dashed}
+.course-timeline-content:not(:has(.timeline-option.lab)) .lab-key {display:none}
+@media(max-width:800px){
+ .course-timeline-content:has(.previewing) .course-timeline-legend {font-size:11px}
+}
+</style>
 <script id="course-timeline-tooltip-script">
 (function initCourseTimelineTooltips(){
   const selector='.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return';
@@ -6504,6 +6546,122 @@ onAuthStateChanged(auth,user=>{
   let activeScrubPointerOffsetX=0;
   let lastTouchActivationTarget=null;
   let lastTouchActivationAt=0;
+
+  // Preview is transient. Never write to the plan, favourites or saved schedule.
+  const hint=document.getElementById('timelineHint');
+  const idleHint=hint.textContent;
+  let hold=null, suppressTarget=null, suppressUntil=0;
+  function clearHold(){
+    if(!hold)return;
+    const h=hold;hold=null;
+    clearTimeout(h.timer);
+    if(!h.visible)return;
+    suppressTarget=h.node;suppressUntil=Date.now()+800;
+    timelineGrid.classList.remove('previewing','compact');
+    timelineGrid.querySelectorAll('.timeline-option,.preview-friday').forEach(el=>el.remove());
+    timelineGrid.querySelectorAll('.course-timeline-day-row').forEach(el=>el.style.removeProperty('--preview-height'));
+    timelineGrid.parentElement.scrollLeft=h.scroll;
+    hint.classList.remove('preview-note');hint.textContent=idleHint;
+  }
+  function preview(h){
+    if(hold!==h||!h.node.isConnected)return;
+    const code=h.node.dataset.owner;
+    const chosen=advisingSelections.find(item=>item.courseCode===code);
+    if(!chosen)return;
+    const lab=chosen.labCourseCode;
+    const slots=new Map();
+    let count=0;
+    for(const row of offeredByCode.get(code)||[]){
+      const section=String(row.Section).trim();
+      if(section===String(chosen.section))continue;
+      const paired=lab?validOffered.get(lab+'|'+section):null;
+      if(lab&&!paired)continue;
+      if(findAdvisingConflict({courseCode:code,time:row.Time,labTime:paired?.Time},code))continue;
+      if(paired&&schedulesOverlap(row.Time,paired.Time))continue;
+      count++;
+      for(const session of [row,paired].filter(Boolean)){
+        const {days,start,end}=parseOfferedSchedule(session.Time);
+        for(const day of days){
+          const key=[day,start,end,session.Course].join('|');
+          if(!slots.has(key))slots.set(key,{day,start,end,course:session.Course,lab:session===paired,sections:[]});
+          slots.get(key).sections.push(section);
+        }
+      }
+    }
+    h.visible=true;touchTapStart=null;hideTooltip();hidePlayhead();
+    const box=timelineGrid.parentElement;
+    h.scroll=box.scrollLeft;
+    const compact=box.clientWidth<900;
+    hint.classList.add('preview-note');
+    hint.textContent=code+' · '+(count?count+' other conflict-free section'+(count===1?'':'s')+(lab?' · Dashed outlines show labs':''):'No other conflict-free sections');
+    if(!count)return;
+    const start=Number(timelineGrid.dataset.timelineStart),span=Number(timelineGrid.dataset.timelineEnd)-start;
+    timelineGrid.classList.add('previewing');
+    timelineGrid.classList.toggle('compact',compact);
+    if([...slots.values()].some(s=>s.day==='F')){
+      const friday=timelineGrid.querySelector('.course-timeline-day-row').cloneNode(true);
+      friday.classList.add('preview-friday');
+      friday.querySelectorAll('.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return').forEach(el=>el.remove());
+      friday.querySelector('.course-timeline-day-label').textContent='Friday';
+      friday.querySelector('.course-timeline-track').dataset.day='F';
+      timelineGrid.append(friday);
+    }
+    for(const track of timelineGrid.querySelectorAll('.course-timeline-track')){
+      const day=track.parentElement;
+      const label=day.querySelector('.course-timeline-day-label');
+      label.dataset.short=label.textContent.slice(0,3);
+      const events=[...track.querySelectorAll('.course-timeline-event')];
+      const lanes=[events.map(e=>[+e.dataset.startMinute,+e.dataset.endMinute])];
+      const options=[...slots.values()].filter(s=>s.day===track.dataset.day).sort((a,b)=>a.start-b.start||a.end-b.end);
+      for(const slot of options){
+        let lane=lanes.findIndex(items=>items.every(([a,b])=>slot.end<=a||slot.start>=b));
+        if(lane<0){lane=lanes.length;lanes.push([])}
+        lanes[lane].push([slot.start,slot.end]);
+        const marker=document.createElement('span');
+        marker.className='timeline-option'+(slot.lab?' lab':'');
+        const numbers=slot.sections.join(',');
+        const text=slot.course+' · '+numbers;
+        marker.dataset.sections=numbers;
+        marker.setAttribute('aria-label',text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end));
+        const pixels=(slot.end-slot.start)/span*(box.clientWidth-(compact?40:140));
+        marker.textContent=text.length*6+8<=pixels?text:numbers.length*6+5<=pixels?numbers:slot.sections.length+'×';
+        marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;top:'+(8+lane*24)+'px;height:22px';
+        track.append(marker);
+      }
+      if(lanes.length>1)day.style.setProperty('--preview-height',(lanes.length*24+14)+'px');
+    }
+  }
+  function beginHold(node,id,x,y){
+    clearHold();suppressTarget=null;
+    const h=hold={node,id,x,y};
+    h.timer=setTimeout(()=>preview(h),450);
+  }
+  timelineGrid.addEventListener('contextmenu',e=>{
+    if(e.target.closest('.course-timeline-event')&&(hold||e.pointerType==='touch'))e.preventDefault();
+  });
+  timelineGrid.addEventListener('pointerdown',e=>{
+    suppressTarget=null;
+    if(!e.isPrimary){clearHold();return}
+    const node=e.target.closest('.course-timeline-event');
+    if(node&&e.button===0)beginHold(node,e.pointerId,e.clientX,e.clientY);
+  },{passive:true});
+  window.addEventListener('pointermove',e=>{
+    if(hold&&hold.id===e.pointerId&&!hold.visible&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)clearHold();
+  },{passive:true,capture:true});
+  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,e=>{
+    if(hold&&hold.id===e.pointerId)clearHold();
+  },{capture:true,passive:true});
+  timelineGrid.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){clearHold();return}
+    if(e.key===' '&&e.target.matches('.course-timeline-event')){
+      e.preventDefault();if(!e.repeat)beginHold(e.target,'keyboard',0,0);
+    }
+  });
+  window.addEventListener('keyup',e=>{if(e.key===' '&&hold?.id==='keyboard')clearHold()});
+  timelineGrid.addEventListener('focusout',()=>{if(hold?.id==='keyboard')clearHold()});
+  window.addEventListener('blur',clearHold);
+  document.addEventListener('visibilitychange',clearHold);
+  timelineGrid.addEventListener('timeline-refresh',clearHold);
 
   function findTarget(node){
     return node instanceof Element?node.closest(selector):null;
@@ -6666,6 +6824,7 @@ onAuthStateChanged(auth,user=>{
 
   if(timelineGrid){
     timelineGrid.addEventListener('pointermove',event=>{
+      if(hold?.visible)return;
       if(activeScrubPointerId===event.pointerId){
         // Follow the finger on both axes. The time badge is kept above the
         // current finger position by updatePlayheadAt(), so it remains visible
@@ -6748,6 +6907,7 @@ onAuthStateChanged(auth,user=>{
   // Desktop: tooltips are click-to-open, not hover-to-open. Clicking elsewhere
   // closes the card; clicking another event switches the card to that event.
   document.addEventListener('click',event=>{
+    if(suppressTarget&&Date.now()<suppressUntil&&timelineGrid.contains(event.target)){suppressTarget=null;return;}
     const target=findTarget(event.target);
     const isRecentTouch=Date.now()-lastTouchActivationAt<800;
     if(isRecentTouch)return;
