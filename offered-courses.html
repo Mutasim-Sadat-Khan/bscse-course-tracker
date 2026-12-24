@@ -616,6 +616,19 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
   });
 })();
 </script>
+<style id="page-selection">
+@media screen {
+  html, body, body * {
+    -webkit-user-select:none!important;
+    user-select:none!important;
+  }
+  /* Keep native editing, including selection and paste, inside text fields. */
+  body :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"], input[type="number"], textarea, [contenteditable="true"], [contenteditable="true"] *) {
+    -webkit-user-select:text!important;
+    user-select:text!important;
+  }
+}
+</style>
 </head>
 <body><dialog id="graphicsPanel" aria-labelledby="graphicsTitle">
   <header><h2 id="graphicsTitle">Graphics quality</h2><button type="button" aria-label="Close graphics settings">×</button></header>
