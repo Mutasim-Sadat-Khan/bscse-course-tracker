@@ -1764,12 +1764,11 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     animation:none!important;transition:none!important;scroll-behavior:auto!important;
     box-shadow:none!important;text-shadow:none!important;filter:none!important;
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-    background-image:none!important;corner-shape:round!important;
+    background-image:none!important;
   }
   html[data-graphics="performance"] :is(.major-section,.table-shell,.metric,.plan-metric,.cloud-account,.department-bar,.advising-selection-section,.course-timeline-scroll,.open-elect-menu,.course-timeline-tooltip,.cloud-dialog,.install-dialog,#graphicsPanel){
     background:var(--solid)!important;border-color:var(--rim)!important;
   }
-  html[data-graphics="performance"] :is(.major-section,.table-shell) {border-radius:0!important}
   html[data-graphics="performance"] :is(.major-section-heading,#progressTrack,.course-timeline-day-label,#graphicsPanel label:has(:checked)) {background:var(--flat-heading)!important}
   html[data-graphics="performance"] #progressFill {background:var(--flat-progress)!important;opacity:1!important}
   html[data-graphics="performance"] :is(.metric.primary,.major-section-number,.offered-courses-link,#connectBtn,.cloud-signin,.cloud-dialog .primary,#installHelpDone,.top-actions>button:not(#installAppBtn),.page-buttons button[aria-current="page"],.course-timeline-event,.course-timeline-legend-swatch) {
@@ -1837,19 +1836,17 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <script id="graphics-controller">
 (() => {
   const root=document.documentElement;
-  const android=navigator.userAgentData?.platform==='Android'||/Android/i.test(navigator.userAgent);
-  const key='nsu-graphics-v1', learned=key+'-android';
+  const key='nsu-graphics-v1', learned=key+'-learned';
   const levels=['performance','balanced','high'];
   function read(k){try{return localStorage.getItem(k)}catch{return null}}
   function save(k,v){try{localStorage.setItem(k,v)}catch{}}
   function initial(){
-    if(!android)return 'high';
-    const cached=read(learned);
+    const cached=read(learned)||read(key+'-android'); // Preserve earlier automatic choices.
     if(levels.includes(cached))return cached;
     const ram=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||0;
     const pixels=screen.width*screen.height*devicePixelRatio**2;
     if((ram && ram<=2)||(cores && cores<=2)||(ram && ram<=4 && cores && cores<=4))return 'performance';
-    return ram>=8 && cores>=8 && pixels<3500000?'high':'balanced';
+    return (!ram||ram>=8) && (!cores||cores>=6) && pixels<3500000?'high':'balanced';
   }
   function preference(){const p=read(key);return levels.includes(p)?p:'auto'}
   let choice=preference(),level=choice==='auto'?initial():choice;
@@ -1889,7 +1886,6 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     }
     window.addEventListener('storage',e=>{if(!e.key||e.key===key||e.key===learned)sync()});
     window.addEventListener('pageshow',sync);
-    if(!android)return;
     function sample(now){
       frame=0;
       if(document.hidden||choice!=='auto'||level==='performance'||panel.open){cancel();return}
@@ -2073,7 +2069,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 </head>
 <body><dialog id="graphicsPanel" aria-labelledby="graphicsTitle">
   <header><h2 id="graphicsTitle">Graphics quality</h2><button type="button" aria-label="Close graphics settings">×</button></header>
-  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Recommended · Adapts on Android</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Recommended · Adapts to this device</small></span></label>
   <label><input type="radio" name="graphicsMode" value="high"><span><b>High</b><small>Full glass blur and flowing colors</small></span></label>
   <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Lighter blur and slower updates</small></span></label>
   <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Solid colors · No blur, shadows or animation</small></span></label>
