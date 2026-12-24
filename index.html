@@ -1740,14 +1740,62 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   main .meter-caption{font-size:clamp(10px,2.75vw,12px);gap:4px}
   #courseTable tfoot #footerCompleted {font-size:clamp(13px,3.9vw,18px)!important}
 }
-</style><style id="graphics-style">
+</style><style id="solid-performance">/* Opaque, low-paint mode. The layer takes priority over legacy !important theme styles. */
+@layer solidPerformance {
+ @media screen {
+  html[data-graphics="performance"] {
+    --sky:#eef2f6!important;--solid:#fff!important;--rim:#c8d4df!important;--flat-heading:#e4edf4!important;
+    --flat-progress:#a2e6cb!important;--morning:#e3f4ea!important;--afternoon:#e4effb!important;--evening:#eee9fa!important;
+    --lens:var(--solid)!important;--pane:var(--solid)!important;--dense:var(--solid)!important;
+    --blur:none!important;--shadow:none!important;--depth:none!important;
+    scroll-behavior:auto!important;background:var(--sky)!important;
+  }
+  html[data-graphics="performance"][data-theme="dark"] {
+    --sky:#101b26!important;--solid:#1a2735!important;--rim:#425569!important;--flat-heading:#273b4e!important;
+    --flat-progress:#155848!important;--morning:#1c3935!important;--afternoon:#20374e!important;--evening:#302e48!important;
+  }
+  html[data-graphics="performance"] body {background:var(--sky)!important}
+  html[data-graphics="performance"] body::before,
+  html[data-graphics="performance"] .ambient-field,
+  html[data-graphics="performance"] .motion-control {display:none!important;content:none!important}
+  html[data-graphics="performance"] :is(body,body *),
+  html[data-graphics="performance"] *::before,
+  html[data-graphics="performance"] *::after {
+    animation:none!important;transition:none!important;scroll-behavior:auto!important;
+    box-shadow:none!important;text-shadow:none!important;filter:none!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    background-image:none!important;corner-shape:round!important;
+  }
+  html[data-graphics="performance"] :is(.major-section,.table-shell,.metric,.plan-metric,.cloud-account,.department-bar,.advising-selection-section,.course-timeline-scroll,.open-elect-menu,.course-timeline-tooltip,.cloud-dialog,.install-dialog,#graphicsPanel){
+    background:var(--solid)!important;border-color:var(--rim)!important;
+  }
+  html[data-graphics="performance"] :is(.major-section,.table-shell) {border-radius:0!important}
+  html[data-graphics="performance"] :is(.major-section-heading,#progressTrack,.course-timeline-day-label,#graphicsPanel label:has(:checked)) {background:var(--flat-heading)!important}
+  html[data-graphics="performance"] #progressFill {background:var(--flat-progress)!important;opacity:1!important}
+  html[data-graphics="performance"] :is(.metric.primary,.major-section-number,.offered-courses-link,#connectBtn,.cloud-signin,.cloud-dialog .primary,#installHelpDone,.top-actions>button:not(#installAppBtn),.page-buttons button[aria-current="page"],.course-timeline-event,.course-timeline-legend-swatch) {
+    background:#006853!important;color:white!important;border-color:#006853!important;
+  }
+  html[data-graphics="performance"] :is(.cloud-conflict,.install-help),
+  html[data-graphics="performance"] #graphicsPanel::backdrop {background:var(--sky)!important}
+  html[data-graphics="performance"] :is(.course-timeline-track,.section-favourite-toggle:hover,.section-favourite-toggle.is-favourite){background:var(--solid)!important}
+  html[data-graphics="performance"] .course-timeline-period-band.morning {background:var(--morning)!important}
+  html[data-graphics="performance"] .course-timeline-period-band.afternoon {background:var(--afternoon)!important}
+  html[data-graphics="performance"] .course-timeline-period-band.evening {background:var(--evening)!important}
+  html[data-graphics="performance"] :is(.course-timeline-bus-return,.course-timeline-return-swatch){background:#945f00!important}
+  html[data-graphics="performance"] :is(.course-timeline-gridline,.course-timeline-period-label,.plan-lab-label,.advising-lab-sub,.sync-time){opacity:1!important}
+  html[data-graphics="performance"] button:disabled {opacity:1!important;cursor:not-allowed}
+  html[data-graphics="performance"] :is(.page-buttons button:disabled,.toolbar-actions button:disabled) {color:var(--muted)!important;background:var(--flat-heading)!important}
+  html[data-graphics="performance"] .section-favourite-toggle {box-shadow:none!important}
+  html[data-graphics="performance"] .catalogue-shell td {background:var(--solid)!important}
+  html[data-graphics="performance"] .catalogue-shell tr:nth-child(even) td {background:var(--sky)!important}
+  html[data-graphics="performance"] .catalogue-shell th {background:var(--flat-heading)!important}
+ }
+}
+
+</style>
+<style id="graphics-style">
 @media screen {
   html[data-graphics="balanced"]:root {--blur:blur(5px) saturate(120%);--depth:inset 0 1px var(--rim),0 3px 10px var(--shade)}
-  html[data-graphics="performance"]:root {--blur:none;--depth:inset 0 1px var(--rim),0 2px 3px var(--shade);--pane:#ffffff8c}
-  html[data-graphics="performance"]:root[data-theme="dark"] {--pane:#112238b8}
-  html[data-graphics="performance"] .ambient-field,html[data-graphics="performance"] .motion-control {display:none}
-  html[data-graphics="performance"] body::before {display:block}
-  html[data-graphics="performance"] .ambient-field i {animation:none}
   @media (prefers-reduced-transparency:reduce),(forced-colors:active) {
     html[data-graphics]:root {--blur:none;--depth:none}
     html[data-graphics] body::before {display:none}
@@ -1888,9 +1936,8 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   document.addEventListener('DOMContentLoaded', () => {
     const field = document.querySelector('.ambient-field');
     const pause = document.getElementById('pauseAmbient');
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    if (!ctx || !field || !pause || !window.ResizeObserver) return;
+    let canvas,ctx;
+    if (!field || !pause || !window.ResizeObserver) return;
 
     // Only the smooth color field is downsampled. Glass, text and controls stay native.
     const motion = matchMedia('screen and (prefers-reduced-motion:no-preference) and (forced-colors:none)');
@@ -1949,10 +1996,16 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       stop();
       if (document.documentElement.dataset.graphics!=='balanced' || !motion.matches || solid.matches) {
         field.classList.remove('android-ambient');
-        canvas.remove();
+        canvas?.remove();
+        canvas=ctx=layers=null;
         return;
       }
-      if (document.hidden || busy || !motion.matches || solid.matches) return;
+      if (document.hidden || busy) return;
+      if(!canvas){
+        canvas=document.createElement('canvas');
+        ctx=canvas.getContext('2d');
+      }
+      if(!ctx)return;
       const width = field.clientWidth, height = field.clientHeight;
       if (!width || !height) return;
       const scale = Math.min(.5,512/Math.max(width,height));
@@ -1990,17 +2043,30 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       clearTimeout(resume);
       resume = setTimeout(() => {busy = false; update();},180);
     }
-    for (const event of ['scroll','touchmove']) {
-      window.addEventListener(event,hold,{passive:true,capture:true});
+    const resize=new ResizeObserver(update);
+    const themeObserver=new MutationObserver(update);
+    function configure(){
+      const enabled=document.documentElement.dataset.graphics==='balanced';
+      clearTimeout(resume);
+      busy=false;
+      resize.disconnect();
+      themeObserver.disconnect();
+      for(const event of ['scroll','touchmove']){
+        window.removeEventListener(event,hold,true);
+        if(enabled)window.addEventListener(event,hold,{capture:true,passive:true});
+      }
+      if(enabled){
+        resize.observe(field);
+        themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+      }
+      update();
     }
-    window.addEventListener('nsu:graphics',()=>{clearTimeout(resume);busy=false;update()});
+    window.addEventListener('nsu:graphics',configure);
     pause.addEventListener('change',update);
     document.addEventListener('visibilitychange',update);
     motion.addEventListener('change',update);
     solid.addEventListener('change',update);
-    new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-    new ResizeObserver(update).observe(field);
-    update();
+    configure();
   });
 })();
 </script>
@@ -2010,7 +2076,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Recommended · Adapts on Android</small></span></label>
   <label><input type="radio" name="graphicsMode" value="high"><span><b>High</b><small>Full glass blur and flowing colors</small></span></label>
   <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Lighter blur and slower updates</small></span></label>
-  <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Still background and glass without live blur</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Solid colors · No blur, shadows or animation</small></span></label>
   <output aria-live="polite"></output>
 </dialog>
 
@@ -4089,7 +4155,7 @@ byId('preAdvRows').addEventListener('click',event=>{
     if(expandedPreAdvCourses.has(id)){
       const detail=expander.closest('tr')?.nextElementSibling;
       const wrap=detail?.querySelector('.plan-offered-wrap');
-      if(!wrap || window.matchMedia('(prefers-reduced-motion: reduce)').matches){expandedPreAdvCourses.delete(id);renderPlanner();return;}
+      if(!wrap || document.documentElement.dataset.graphics==='performance' || window.matchMedia('(prefers-reduced-motion: reduce)').matches){expandedPreAdvCourses.delete(id);renderPlanner();return;}
       wrap.classList.remove('plan-offered-opening');
       wrap.classList.add('plan-offered-closing');
       let finished=false;
@@ -6460,7 +6526,7 @@ onAuthStateChanged(auth,user=>{
   }
 
   function schedulePosition(){
-    if(positionFrame)return;
+    if(!activeTarget||positionFrame)return;
     positionFrame=requestAnimationFrame(positionTooltip);
   }
 
