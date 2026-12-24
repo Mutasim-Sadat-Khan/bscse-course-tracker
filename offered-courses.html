@@ -267,13 +267,151 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
 #tableHead th[aria-sort]:not([aria-sort="none"]) .sort {opacity:1;color:var(--accent)}
 
 </style>
+<style id="graphics-style">
+@media screen {
+  html[data-graphics="balanced"]:root {--blur:blur(5px) saturate(120%);--depth:inset 0 1px var(--rim),0 3px 10px var(--shade)}
+  html[data-graphics="performance"]:root {--blur:none;--depth:inset 0 1px var(--rim),0 2px 3px var(--shade);--pane:#ffffff8c}
+  html[data-graphics="performance"]:root[data-theme="dark"] {--pane:#112238b8}
+  html[data-graphics="performance"] .ambient-field,html[data-graphics="performance"] .motion-control {display:none}
+  html[data-graphics="performance"] body::before {display:block}
+  html[data-graphics="performance"] .ambient-field i {animation:none}
+  @media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+    html[data-graphics]:root {--blur:none;--depth:none}
+    html[data-graphics] body::before {display:none}
+  }
+  #graphicsButton,#graphicsPanel button {
+    display:inline-grid;place-items:center;cursor:pointer;color:var(--ink);background:var(--lens);
+    box-shadow:var(--depth);border:1px solid var(--rim);border-radius:50%;width:36px;height:36px;padding:0;flex:none
+  }
+  #graphicsPanel {
+    box-sizing:border-box;width:min(380px,92vw);max-height:90vh;padding:20px;
+    border:1px solid var(--rim);border-radius:24px;color:var(--ink);background:var(--solid);
+    box-shadow:0 18px 70px #07182f44;font:15px/1.4 system-ui,sans-serif
+  }
+  #graphicsPanel::backdrop {background:#07182f70}
+  #graphicsPanel header {display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+  #graphicsPanel h2 {font:700 21px/1.2 system-ui;margin:0;color:inherit}
+  #graphicsPanel button {font:22px system-ui}
+  #graphicsPanel label {display:flex;align-items:center;gap:12px;padding:12px;margin:6px 0;
+    border:1px solid transparent;border-radius:15px;cursor:pointer;background:var(--lens)}
+  #graphicsPanel label:has(:checked) {border-color:var(--accent)}
+  #graphicsPanel input {width:18px;height:18px;accent-color:var(--ring);margin:0;flex:none}
+  #graphicsPanel small {display:block;font-size:13px;color:var(--muted)}
+  #graphicsPanel output {display:block;margin-top:16px;color:var(--accent);font-weight:650}
+  @media(max-width:650px) {
+    #graphicsButton {width:32px;height:32px}
+    main .top-actions:has(.appearance) {flex-wrap:wrap!important}
+    main .top-actions .appearance .theme-icon {display:none}
+    main .top-actions .appearance {gap:4px}
+  }
+  @media(max-width:420px) {
+    main .topline .top-actions:has(#graphicsButton) {grid-template-columns:minmax(0,1fr) auto!important}
+    main .topline .top-actions .developer-credit {grid-row:2;grid-column:1/-1;justify-self:center}
+    main .topline .top-actions .appearance {grid-column:2;grid-row:1}
+    main .topline .top-actions #installAppBtn {grid-row:3!important}
+  }
+}
+@media print {#graphicsButton,#graphicsPanel {display:none!important}}
+</style>
+<script id="graphics-controller">
+(() => {
+  const root=document.documentElement;
+  const android=navigator.userAgentData?.platform==='Android'||/Android/i.test(navigator.userAgent);
+  const key='nsu-graphics-v1', learned=key+'-android';
+  const levels=['performance','balanced','high'];
+  function read(k){try{return localStorage.getItem(k)}catch{return null}}
+  function save(k,v){try{localStorage.setItem(k,v)}catch{}}
+  function initial(){
+    if(!android)return 'high';
+    const cached=read(learned);
+    if(levels.includes(cached))return cached;
+    const ram=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||0;
+    const pixels=screen.width*screen.height*devicePixelRatio**2;
+    if((ram && ram<=2)||(cores && cores<=2)||(ram && ram<=4 && cores && cores<=4))return 'performance';
+    return ram>=8 && cores>=8 && pixels<3500000?'high':'balanced';
+  }
+  function preference(){const p=read(key);return levels.includes(p)?p:'auto'}
+  let choice=preference(),level=choice==='auto'?initial():choice;
+  root.dataset.graphics=level;
+  document.addEventListener('DOMContentLoaded',()=>{
+    const panel=document.getElementById('graphicsPanel'),button=document.getElementById('graphicsButton');
+    const label=()=>level[0].toUpperCase()+level.slice(1);
+    function display(){
+      panel.querySelector('input[value="'+choice+'"]').checked=true;
+      panel.querySelector('output').textContent='Current quality · '+label();
+      button.title='Graphics quality · '+(choice==='auto'?'Automatic · ':'')+label();
+      button.setAttribute('aria-label',button.title);
+    }
+    button.onclick=()=>{display();panel.showModal()};
+    panel.querySelector('button').onclick=()=>panel.close();
+    panel.addEventListener('click',e=>{
+      if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}
+    });
+    display();
+    // Short samples only. A slow interaction must recur before we lower quality.
+    let frame=0, slow=0, cooldown=0, previous=0, gaps=[], activeUntil=0, lastSample=0;
+    function cancel(){
+      cancelAnimationFrame(frame);frame=0;previous=0;gaps=[];slow=0;activeUntil=0;
+    }
+    function apply(next){
+      cancel();level=next;root.dataset.graphics=next;display();
+      window.dispatchEvent(new Event('nsu:graphics'));
+      cooldown=performance.now()+1000;
+    }
+    panel.addEventListener('change',e=>{
+      choice=e.target.value;save(key,choice);
+      apply(choice==='auto'?initial():choice);
+    });
+    function sync(){
+      const p=preference(), next=p==='auto'?initial():p;
+      if(p!==choice||next!==level){choice=p;apply(next)}
+    }
+    window.addEventListener('storage',e=>{if(!e.key||e.key===key||e.key===learned)sync()});
+    window.addEventListener('pageshow',sync);
+    if(!android)return;
+    function sample(now){
+      frame=0;
+      if(document.hidden||choice!=='auto'||level==='performance'||panel.open){cancel();return}
+      if(previous && now>previous)gaps.push(Math.min(200,now-previous));
+      previous=now;
+      const span=gaps.reduce((a,b)=>a+b,0);
+      if(span>=850){
+        // Estimate the frame interval from the fastest 20%, capped at a 60 Hz target.
+        const sorted=gaps.slice().sort((a,b)=>a-b);
+        const interval=Math.max(1000/60,sorted[Math.floor(sorted.length*.2)]);
+        const fps=gaps.length*1000/span;
+        const missed=gaps.filter(g=>g>interval*1.65).length/gaps.length;
+        const bad=fps<(level==='high'?50:35)||missed>.22;
+        slow=bad?slow+1:0;
+        gaps=[];lastSample=now;
+        if(slow>=2){
+          const next=level==='high'?'balanced':'performance';
+          save(learned,next);apply(next);if(next==='balanced')setTimeout(monitor,1200);return;
+        }
+      }
+      if(now<activeUntil)frame=requestAnimationFrame(sample);
+      else {previous=0;gaps=[]}
+    }
+    function monitor(){
+      const now=performance.now();
+      if(choice!=='auto'||level==='performance'||document.hidden||panel.open||now<cooldown)return;
+      if(now-lastSample>15000)slow=0;
+      activeUntil=now+2000;
+      if(!frame)frame=requestAnimationFrame(sample);
+    }
+    document.addEventListener('visibilitychange',cancel);
+    for(const name of ['scroll','pointerdown','input'])window.addEventListener(name,monitor,{capture:true,passive:true});
+    setTimeout(monitor,1400);
+  });
+})();
+</script>
 <style id="android-ambient-style">
   .ambient-field.android-ambient i {display:none;animation:none}
   .ambient-field canvas {display:block;width:100%;height:100%}
 </style>
 <script id="android-ambient">
 (() => {
-  if (navigator.userAgentData?.platform !== 'Android' && !/Android/i.test(navigator.userAgent)) return;
+
   document.addEventListener('DOMContentLoaded', () => {
     const field = document.querySelector('.ambient-field');
     const pause = document.getElementById('pauseAmbient');
@@ -336,6 +474,11 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
     }
     function update() {
       stop();
+      if (document.documentElement.dataset.graphics!=='balanced' || !motion.matches || solid.matches) {
+        field.classList.remove('android-ambient');
+        canvas.remove();
+        return;
+      }
       if (document.hidden || busy || !motion.matches || solid.matches) return;
       const width = field.clientWidth, height = field.clientHeight;
       if (!width || !height) return;
@@ -369,6 +512,7 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
     }
     // Keep a still frame behind the glass during gestures and inertial scrolling.
     function hold() {
+      if (document.documentElement.dataset.graphics!=='balanced'||pause.checked)return;
       if (!busy) {busy = true; stop();}
       clearTimeout(resume);
       resume = setTimeout(() => {busy = false; update();},180);
@@ -376,6 +520,7 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
     for (const event of ['scroll','touchmove']) {
       window.addEventListener(event,hold,{passive:true,capture:true});
     }
+    window.addEventListener('nsu:graphics',()=>{clearTimeout(resume);busy=false;update()});
     pause.addEventListener('change',update);
     document.addEventListener('visibilitychange',update);
     motion.addEventListener('change',update);
@@ -387,11 +532,19 @@ th:nth-child(5),td.favourite-cell{width:88px;text-align:center!important;}
 })();
 </script>
 </head>
-<body><div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<body><dialog id="graphicsPanel" aria-labelledby="graphicsTitle">
+  <header><h2 id="graphicsTitle">Graphics quality</h2><button type="button" aria-label="Close graphics settings">×</button></header>
+  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Recommended · Adapts on Android</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="high"><span><b>High</b><small>Full glass blur and flowing colors</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Lighter blur and slower updates</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Still background and glass without live blur</small></span></label>
+  <output aria-live="polite"></output>
+</dialog>
+<div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
   <div class="topline">
     <div><div class="eyebrow">North South University · Course Catalogue</div><h1 id="courseHeading">Spring 2027 Offered Courses</h1><p class="intro">Browse the offered course sections, faculty, schedules, rooms, and available seats.</p></div>
-    <div class="top-actions"><div class="appearance"><button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button"><span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span><span id="themeLabel">Dark mode</span><span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span></button><label class="motion-control" title="Pause or resume background animation"><input type="checkbox" id="pauseAmbient" aria-label="Pause background animation"><span aria-hidden="true"></span></label></div><button type="button" onclick="location.href='./index.html'">← Back to Course Tracker</button></div>
+    <div class="top-actions"><div class="appearance"><button aria-label="Switch to dark mode" aria-pressed="false" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button"><span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span><span id="themeLabel">Dark mode</span><span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span></button><button id="graphicsButton" type="button" aria-haspopup="dialog" aria-controls="graphicsPanel" aria-label="Graphics quality"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="10.5" cy="18" r="2.4"/></svg></button><label class="motion-control" title="Pause or resume background animation"><input type="checkbox" id="pauseAmbient" aria-label="Pause background animation"><span aria-hidden="true"></span></label></div><button type="button" onclick="location.href='./index.html'">← Back to Course Tracker</button></div>
   </div>
   <section class="summary" aria-label="Catalogue summary">
     <div class="metric"><div class="label">Offered sections</div><strong id="totalSections">4,303</strong></div>
@@ -449,10 +602,14 @@ function dualLabel(full,short){
  return '<span class="long-cell">'+escapeHTML(full)+'</span><span class="short-cell">'+escapeHTML(short)+'</span>';
 }
 function renderHead(){ $('tableHead').innerHTML=columns.map(c=>`<th scope="col" aria-sort="${sortKey===c?(sortDir===1?'ascending':'descending'):'none'}"><button type="button" data-sort="${c}" aria-label="Sort by ${c}" title="${c}">${dualLabel(c,shortLabels[columns.indexOf(c)])}<span class="sort">${sortKey===c?(sortDir===1?'▲':'▼'):'↕'}</span></button></th>`).join(''); }
-function compare(a,b,key){if(key==='Favourite')return Number(isFavourite(a.Course,a.Section))-Number(isFavourite(b.Course,b.Section));let x=a[key]??'',y=b[key]??'';if(key==='#'||key==='Section'||key==='Seats Available'){x=Number(x);y=Number(y);return x-y;}return String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});}
+function compare(a,b,key){if(key==='Favourite')return Number(isFavourite(a.Course,a.Section))-Number(isFavourite(b.Course,b.Section));let x=a[key]??'',y=b[key]??'';if(key==='#'||key==='Section'||key==='Seats Available'){x=Number(x);y=Number(y);return x-y;}return catalogueOrder.compare(String(x),String(y));}
+const searchIndex=courses.map(row=>searchableColumns.map(k=>String(row[k]??'')).join('\u0000').toLowerCase());
+const catalogueOrder=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+let searchTimer;
 function render(){
+ clearTimeout(searchTimer);
  const q=$('searchInput').value.trim().toLowerCase();
- filtered=courses.filter(row=>!q||searchableColumns.some(k=>String(row[k]??'').toLowerCase().includes(q)));
+ filtered=q?courses.filter((row,i)=>searchIndex[i].includes(q)):courses.slice();
  filtered.sort((a,b)=>compare(a,b,sortKey)*sortDir);
  const sizeValue=$('pageSize').value;const size=sizeValue==='all'?Math.max(1,filtered.length):Number(sizeValue);const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);
  const start=(page-1)*size, slice=filtered.slice(start,start+size);
@@ -469,7 +626,7 @@ $('courseRows').addEventListener('click',e=>{const b=e.target.closest('button[da
 window.addEventListener('storage',e=>{if(e.key!==FAVOURITE_SECTIONS_STORAGE_KEY)return;favouriteKeys=readFavouriteKeys();render();});
 window.addEventListener('nsu:favourites-updated',()=>{favouriteKeys=readFavouriteKeys();render();});
 $('pageButtons').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b||b.disabled)return;page=Number(b.dataset.page);render();});
-$('searchInput').addEventListener('input',()=>{page=1;render();});$('pageSize').addEventListener('change',()=>{page=1;render();});
+$('searchInput').addEventListener('input',()=>{page=1;clearTimeout(searchTimer);searchTimer=setTimeout(render,100);});$('pageSize').addEventListener('change',()=>{page=1;render();});
 function applyTheme(mode){const theme=mode==='dark'?'dark':'light';document.documentElement.dataset.theme=theme;$('themeIcon').textContent=theme==='dark'?'☀':'☾';$('themeLabel').textContent=theme==='dark'?'Light mode':'Dark mode';$('themeToggle').setAttribute('aria-pressed',String(theme==='dark'));document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#111c27':'#f5f8fc';}
 function savedTheme(){try{const direct=localStorage.getItem('nsu-course-tracker-theme');if(direct==='dark'||direct==='light')return direct;const old=JSON.parse(localStorage.getItem('bscse-course-tracker-progress-v1')||'null');return old?.theme==='light'?'light':'dark';}catch(_){return 'dark';}}
 applyTheme(savedTheme());$('themeToggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';applyTheme(next);try{localStorage.setItem('nsu-course-tracker-theme',next);}catch(_){}});
