@@ -2978,17 +2978,10 @@ function sizeTimelineCourses(){
   if(!track)return;
   const span=Number(grid.dataset.timelineEnd)-Number(grid.dataset.timelineStart);
   const pixelsPerMinute=track.getBoundingClientRect().width/span;
-  const meetings=[...grid.querySelectorAll('.course-timeline-event')];
   for(const chip of byId('timelineCourses').children){
-    const code=chip.dataset.owner;
-    const meeting=meetings.find(el=>el.dataset.owner===code&&el.dataset.meetingCode===code);
-    if(meeting){
-      chip.style.width=meeting.getBoundingClientRect().width+'px';
-    }else{
-      // Before a section is chosen, use the first timed offering.
-      const time=(offeredByCode.get(code)||[]).map(row=>parseOfferedSchedule(row.Time)).find(Boolean);
-      chip.style.width=(time?time.end-time.start:90)*pixelsPerMinute+'px';
-    }
+    const rows=offeredByCode.get(chip.dataset.owner)||[];
+    const time=rows.map(row=>parseOfferedSchedule(row.Time)).find(Boolean);
+    chip.style.width=(time?time.end-time.start:90)*pixelsPerMinute+'px';
   }
 }
 const courseWidthObserver=new ResizeObserver(sizeTimelineCourses);
@@ -2996,20 +2989,23 @@ function renderTimelineCourses(){
   const tray=byId('timelineCourses'), choices=byId('timelineChoices');
   choices.hidden=true;
   choices.replaceChildren();
-  byId('timelinePlanHelp').textContent=preAdvisedIds.length
-    ?'Hold and drag a course onto the timetable, or tap it to browse sections.'
-    :'Add courses in Pre-Advising Course Selection to see them here.';
+  // Filter only the draggable list. Keep the original plan and credit totals intact.
+  const scheduled=new Set(advisingSelections.flatMap(item=>[item.courseCode,item.labCourseCode]).filter(Boolean));
   tray.innerHTML=preAdvisedIds.map(id=>{
     const course=courseById.get(id);
     if(!course)return '';
     const code=offeredCodeForCourse(course);
-    const current=advisingSelections.find(item=>item.courseCode===code);
+    if(scheduled.has(code))return '';
     const label=code||displayCourseName(course).split(':')[0].trim();
-    const status=!code?' · Not offered':current?' · '+current.section:'';
+    const status=code?'':' · Not offered';
     return `<button type="button" class="timeline-course" data-id="${esc(id)}" data-owner="${esc(code)}"
       aria-controls="timelineChoices" aria-expanded="false" aria-describedby="timelinePlanHelp"
       ${code?'':'disabled'}>${esc(label+status)}</button>`;
   }).join('');
+  byId('timelinePlanHelp').textContent=tray.childElementCount
+    ?'Hold and drag a course onto the timetable, or tap it to browse sections.'
+    :preAdvisedIds.length?'All pre-advised courses are scheduled.'
+    :'Add courses in Pre-Advising Course Selection to see them here.';
 }
 function renderCourseTimeline(){
   const grid=byId('courseTimelineGrid');
@@ -6723,7 +6719,7 @@ html.timeline-holding {overflow-anchor:none}
         if(!time)continue;
         const {days,start,end}=time;
         for(const day of days){
-          slots.push({day,start,end,course:session.Course,lab:session===paired,section,blocked});
+          slots.push({day,start,end,course:session.Course,faculty:String(session.Faculty??'').trim()||'TBA',lab:session===paired,section,blocked});
         }
       }
     }
@@ -6768,14 +6764,15 @@ html.timeline-holding {overflow-anchor:none}
         const marker=document.createElement('span');
         marker.className='timeline-option'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
         const numbers=slot.section;
-        const text=slot.course+' · '+numbers;
+        const text=slot.faculty+' · '+numbers;
         marker.dataset.sections=numbers;
         if(slot.blocked){
           marker.setAttribute('aria-disabled','true');
         }else h.targets.push({marker,section:numbers,slot});
-        marker.setAttribute('aria-label',text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end)+(slot.blocked?' · Conflict, unavailable':''));
+        marker.setAttribute('aria-label',slot.course+' · '+text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end)+(slot.blocked?' · Conflict, unavailable':''));
         const pixels=(slot.end-slot.start)/span*trackWidth;
-        marker.textContent=text.length*6+8<=pixels?text:numbers;
+        marker.textContent=text;
+        if(text.length*6+8>pixels)marker.style.fontSize=Math.max(8,Math.floor((pixels-8)/(text.length*.6)))+'px';
         marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;top:'+(8+lane*24)+'px;height:22px';
         track.append(marker);
       }
@@ -6863,7 +6860,7 @@ html.timeline-holding {overflow-anchor:none}
       const code=h.chosen.courseCode;
       h.lift.textContent=next?.section||h.chosen.section||code;
       h.caption.textContent=next
-        ?code+' · Sec '+next.section+' · '+formatCourseTimelineClock(next.slot.start)+(h.adding?' · Release to add':' · Release to switch')
+        ?next.marker.textContent+' · '+formatCourseTimelineClock(next.slot.start)+(h.adding?' · Release to add':' · Release to switch')
         :code+(h.adding?'':' · Sec '+h.chosen.section)+' · Drag to an available section';
       h.captionWidth=h.caption.offsetWidth;
     }
