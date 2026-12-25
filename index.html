@@ -147,8 +147,8 @@
     [data-theme="dark"] .metric.primary .label{color:#d6f7e3}
     [data-theme="dark"] .meter{background:#273b38}
     [data-theme="dark"] .meter-caption{color:#b5c3d1}
-    [data-theme="dark"] button:not(.primary):not(.circle-action):not(.theme-toggle){background:#263748;border-color:#465b6b;color:#eef6ff}
-    [data-theme="dark"] button:not(.primary):not(.circle-action):not(.theme-toggle):hover{background:#344b5f}
+    [data-theme="dark"] button:not(.primary):not(.circle-action):not(.theme-toggle):not(.timeline-course,.meeting-remove){background:#263748;border-color:#465b6b;color:#eef6ff}
+    [data-theme="dark"] button:not(.primary):not(.circle-action):not(.theme-toggle):not(.timeline-course,.meeting-remove):hover{background:#344b5f}
     [data-theme="dark"] button.primary{background:#1d7650;border-color:#2d8d65;color:#fff}
     [data-theme="dark"] button.primary:hover{background:#249060}
     [data-theme="dark"] .save-state.dirty{color:#ffca80}
@@ -1437,8 +1437,8 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   .course-timeline-period-label{position:absolute;top:4px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:9px;font-weight:850;letter-spacing:.09em;white-space:nowrap;opacity:.82;pointer-events:none;}
   .course-timeline-gridline{position:absolute;top:0;bottom:0;z-index:1;width:1px;background:var(--line);opacity:.8;pointer-events:none;}
   .course-timeline-gridline.is-period-boundary{width:1px;background:#32a96e;opacity:.48;z-index:2;}
-  .course-timeline-event{position:absolute;z-index:3;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:calc(6px * var(--tracker-curve-scale, 1));background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
-  .course-timeline-event:hover{filter:brightness(1.07);z-index:3;}
+  :is(.course-timeline-event,.timeline-course){position:absolute;z-index:3;display:flex;align-items:center;min-width:0;height:22px;padding:0 7px;border:1px solid rgba(255,255,255,.24);border-radius:calc(6px * var(--tracker-curve-scale, 1));background:linear-gradient(135deg,#168452,#2fa96d);color:#fff;box-shadow:0 2px 6px rgba(13,83,52,.18);font:800 10px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;}
+  :is(.course-timeline-event,.timeline-course):hover{filter:brightness(1.07);z-index:3;}
   .course-timeline-empty{margin:10px 2px 0;color:var(--muted);font-size:12px;line-height:1.5;}
   .course-timeline-empty[hidden]{display:none;}
   [data-theme="dark"] .course-timeline-scroll{background:#142230;border-color:#405364;}
@@ -1453,7 +1453,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
   [data-theme="dark"] .course-timeline-period-band.afternoon{background:rgba(83,151,207,.105);}
   [data-theme="dark"] .course-timeline-period-band.evening{background:rgba(157,126,202,.105);}
   [data-theme="dark"] .course-timeline-gridline.is-period-boundary{background:#39c47d;opacity:.52;}
-  [data-theme="dark"] .course-timeline-event{background:linear-gradient(135deg,#168a58,#2fa96d);border-color:rgba(255,255,255,.18);}
+  [data-theme="dark"] :is(.course-timeline-event,.timeline-course){background:linear-gradient(135deg,#168a58,#2fa96d);border-color:rgba(255,255,255,.18);}
   @media(max-width:800px){
     .course-timeline-section{padding:0 10px 12px;}
     .course-timeline-section>.course-timeline-export-actions{margin-top:12px;}
@@ -1601,7 +1601,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
     --tooltip-border:rgba(126,160,185,.48);
     box-shadow:0 16px 40px rgba(0,0,0,.44),0 2px 9px rgba(0,0,0,.25);
   }
-  .course-timeline-event:focus-visible,
+  :is(.course-timeline-event,.timeline-course):focus-visible,
   .course-timeline-bus-event:focus-visible,
   .course-timeline-bus-return:focus-visible{
     outline:2px solid #8de8b6;
@@ -1634,7 +1634,7 @@ body[data-theme="dark"] .plan-offered-table tbody tr.is-advising-unknown > td {
       #advisingSelectionSection, .advising-selection-section, .plan-offered-wrap,
       .plan-offered-scroll, .plan-offered-table tbody tr,
       .advising-selection-table tbody tr, .advising-selection-table tbody td:nth-child(5),
-      .course-timeline-scroll, .course-timeline-event, .course-timeline-tooltip,
+      .course-timeline-scroll, :is(.course-timeline-event,.timeline-course), .course-timeline-tooltip,
       .course-timeline-legend-swatch, .course-timeline-return-swatch,
       .course-timeline-bus-event, .course-timeline-bus-return, .course-timeline-playhead-label,
       .bus-schedule-section, .bus-schedule-controls select, .bus-schedule-table-wrap,
@@ -1771,7 +1771,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   }
   html[data-graphics="performance"] :is(.major-section-heading,#progressTrack,.course-timeline-day-label,#graphicsPanel label:has(:checked)) {background:var(--flat-heading)!important}
   html[data-graphics="performance"] #progressFill {background:var(--flat-progress)!important;opacity:1!important}
-  html[data-graphics="performance"] :is(.metric.primary,.major-section-number,.offered-courses-link,#connectBtn,.cloud-signin,.cloud-dialog .primary,#installHelpDone,.top-actions>button:not(#installAppBtn),.page-buttons button[aria-current="page"],.course-timeline-event,.course-timeline-legend-swatch) {
+  html[data-graphics="performance"] :is(.metric.primary,.major-section-number,.offered-courses-link,#connectBtn,.cloud-signin,.cloud-dialog .primary,#installHelpDone,.top-actions>button:not(#installAppBtn),.page-buttons button[aria-current="page"],:is(.course-timeline-event,.timeline-course),.course-timeline-legend-swatch) {
     background:#006853!important;color:white!important;border-color:#006853!important;
   }
   html[data-graphics="performance"] :is(.cloud-conflict,.install-help),
@@ -2971,6 +2971,27 @@ function formatCourseTimelineClock(minutes,includeMinutes=true){
     ? `${hour12}:${String(minute).padStart(2,'0')} ${suffix}`
     : `${hour12} ${suffix}`;
 }
+// Match the rendered time scale, including the horizontally scrollable mobile grid.
+function sizeTimelineCourses(){
+  const grid=byId('courseTimelineGrid');
+  const track=grid.querySelector('.course-timeline-track');
+  if(!track)return;
+  const span=Number(grid.dataset.timelineEnd)-Number(grid.dataset.timelineStart);
+  const pixelsPerMinute=track.getBoundingClientRect().width/span;
+  const meetings=[...grid.querySelectorAll('.course-timeline-event')];
+  for(const chip of byId('timelineCourses').children){
+    const code=chip.dataset.owner;
+    const meeting=meetings.find(el=>el.dataset.owner===code&&el.dataset.meetingCode===code);
+    if(meeting){
+      chip.style.width=meeting.getBoundingClientRect().width+'px';
+    }else{
+      // Before a section is chosen, use the first timed offering.
+      const time=(offeredByCode.get(code)||[]).map(row=>parseOfferedSchedule(row.Time)).find(Boolean);
+      chip.style.width=(time?time.end-time.start:90)*pixelsPerMinute+'px';
+    }
+  }
+}
+const courseWidthObserver=new ResizeObserver(sizeTimelineCourses);
 function renderTimelineCourses(){
   const tray=byId('timelineCourses'), choices=byId('timelineChoices');
   choices.hidden=true;
@@ -2984,16 +3005,15 @@ function renderTimelineCourses(){
     const code=offeredCodeForCourse(course);
     const current=advisingSelections.find(item=>item.courseCode===code);
     const label=code||displayCourseName(course).split(':')[0].trim();
-    const status=!code?' · Not offered':current?' · Sec '+current.section:'';
+    const status=!code?' · Not offered':current?' · '+current.section:'';
     return `<button type="button" class="timeline-course" data-id="${esc(id)}" data-owner="${esc(code)}"
       aria-controls="timelineChoices" aria-expanded="false" aria-describedby="timelinePlanHelp"
-      ${code?'':'disabled'}><span aria-hidden="true">⠿</span>${esc(label+status)}</button>`;
+      ${code?'':'disabled'}>${esc(label+status)}</button>`;
   }).join('');
 }
 function renderCourseTimeline(){
   const grid=byId('courseTimelineGrid');
   grid?.dispatchEvent(new Event('timeline-refresh'));
-  renderTimelineCourses();
   const empty=byId('courseTimelineEmpty');
   const range=byId('courseTimelineRange');
   if(!grid)return;
@@ -3092,7 +3112,7 @@ function renderCourseTimeline(){
       const tooltipRoom=event.room?`Room ${event.room}`:'';
       const accessibleDetails=[tooltipTitle,tooltipTime,tooltipRoom].filter(Boolean).join('. ');
       const label=event.section?`${event.code} · ${event.section}`:event.code;
-      return `<div class="course-timeline-event" data-owner="${esc(event.owner)}" data-short="${esc(event.section)}" aria-describedby="timelineHint" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-start-minute="${event.start}" data-end-minute="${event.end}" data-tooltip-title="${esc(tooltipTitle)}" data-tooltip-line="${esc(tooltipTime)}" data-tooltip-extra="${esc(tooltipRoom)}" aria-label="${esc(accessibleDetails)}" tabindex="0">${esc(label)}</div>`;
+      return `<div class="course-timeline-event" data-meeting-code="${esc(event.code)}" data-owner="${esc(event.owner)}" data-short="${esc(event.section)}" aria-describedby="timelineHint" style="left:${left}%;width:${width}%;top:${8+event.lane*24}px" data-start-minute="${event.start}" data-end-minute="${event.end}" data-tooltip-title="${esc(tooltipTitle)}" data-tooltip-line="${esc(tooltipTime)}" data-tooltip-extra="${esc(tooltipRoom)}" aria-label="${esc(accessibleDetails)}" tabindex="0"><span class="meeting-name">${esc(label)}</span><button type="button" class="meeting-remove" aria-label="Remove ${esc(event.owner)} section ${esc(event.section)} from the timetable" title="Remove ${esc(event.owner)} from the timetable"></button></div>`;
     }).join('');
 
     let busBar='';
@@ -3126,6 +3146,10 @@ function renderCourseTimeline(){
   }).join('');
 
   grid.innerHTML=`<div class="course-timeline-axis-row"><div class="course-timeline-axis-label">DAY</div><div class="course-timeline-axis-track">${periodLabels}${axisGridlines}${axis}</div></div>${rows}<div class="course-timeline-playhead" id="courseTimelinePlayhead" hidden aria-hidden="true"><button type="button" class="course-timeline-playhead-handle is-bottom" role="slider" aria-label="Move timeline time marker" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="No time selected" tabindex="0"></button><span class="course-timeline-playhead-label"></span></div>`;
+  renderTimelineCourses();
+  courseWidthObserver.disconnect();
+  courseWidthObserver.observe(grid.querySelector('.course-timeline-track'));
+  sizeTimelineCourses();
   if(empty)empty.hidden=advisingSelections.length>0;
   if(range)range.textContent=`${formatCourseTimelineClock(start)} – ${formatCourseTimelineClock(end)}`;
 }
@@ -6533,20 +6557,30 @@ onAuthStateChanged(auth,user=>{
 </style>
 
 <style id="timeline-options">
-.course-timeline-event {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:is(.course-timeline-event,.timeline-course) {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 html.timeline-holding {overflow-anchor:none}
 .timeline-plan {margin-top:14px;border-top:1px solid var(--line);padding-top:14px;min-width:0}
 #timelinePlanTitle {font:800 15px/1.3 system-ui;color:var(--ink);margin:0}
 #timelinePlanHelp {font:500 12px/1.5 system-ui;color:var(--muted);margin:4px 0 0}
 #timelineCourses {display:flex;flex-wrap:wrap;gap:8px}
 #timelineCourses:not(:empty) {margin-top:10px}
+
 #timelineCourses .timeline-course {
-  display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:7px 13px 7px 9px;
-  font:800 12px/1.2 system-ui;color:white;background:linear-gradient(135deg,#12764b,#168655);
-  border:1px solid #ffffff40;border-radius:9px;box-shadow:0 2px 6px #0d53342e;
-  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+  position:relative;flex:none;justify-content:flex-start;text-align:left;
+  cursor:grab;touch-action:none;appearance:none;transition:none;
 }
-.timeline-course span {font-size:16px;opacity:.8}
+.course-timeline-event .meeting-name {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:calc(100% - 7px)}
+.course-timeline-event .meeting-remove {
+  position:absolute;top:0;right:0;width:14px;height:14px;min-width:0;min-height:0;
+  padding:0;border:0;border-radius:50%;corner-shape:round;display:grid;place-items:center;
+  background:#00382580;color:white;font:700 12px/1 system-ui;cursor:pointer;
+  touch-action:manipulation;transform:none;box-shadow:none;
+}
+.meeting-remove::before {content:'×'}
+.meeting-remove::after {content:'';position:absolute;inset:-3px -1px -5px -2px}
+.course-timeline-event .meeting-remove:is(:hover,:focus-visible) {background:#a21d31;outline-offset:-2px!important}
+.previewing .meeting-remove {visibility:hidden}
+@media print {.meeting-remove {display:none!important}}
 #timelineCourses .timeline-course:active {cursor:grabbing;transform:none}
 #timelineCourses .timeline-course[aria-expanded=true] {outline:2px solid var(--accent);outline-offset:2px}
 #timelineCourses .timeline-course:disabled {background:var(--line);color:var(--muted);cursor:default;touch-action:auto}
@@ -6558,7 +6592,7 @@ html.timeline-holding {overflow-anchor:none}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
 .previewing .course-timeline-day-row {min-height:var(--preview-height,38px)}
-.previewing .course-timeline-event {transition:none!important}
+.previewing :is(.course-timeline-event,.timeline-course) {transition:none!important}
 .timeline-option {
   position:absolute;box-sizing:border-box;z-index:3;pointer-events:none;
   border:2px solid var(--option-line);border-radius:8px;corner-shape:superellipse(1.5);
@@ -6573,8 +6607,8 @@ html.timeline-holding {overflow-anchor:none}
   background:color-mix(in srgb,var(--blocked-line) 13%,transparent);
 }
 
-#courseTimelineGrid.dragging, #courseTimelineGrid.dragging .course-timeline-event {cursor:grabbing}
-.dragging .course-timeline-event.moving {opacity:.32}
+#courseTimelineGrid.dragging, #courseTimelineGrid.dragging :is(.course-timeline-event,.timeline-course) {cursor:grabbing}
+.dragging :is(.course-timeline-event,.timeline-course).moving {opacity:.32}
 .timeline-option.linked {background:color-mix(in srgb,var(--option-line) 20%,transparent);box-shadow:inset 0 0 0 1px var(--option-line)}
 .timeline-option.snapped {background:var(--option-line);color:var(--light)}
 .timeline-lift,.timeline-caption {
@@ -6873,6 +6907,15 @@ html.timeline-holding {overflow-anchor:none}
     choices.innerHTML=open?'<table><tbody>'+renderOfferedSections(courseById.get(node.dataset.id))+'</tbody></table>':'';
     if(open&&choices.getBoundingClientRect().bottom>innerHeight)tray.scrollIntoView({block:'start',behavior:'instant'});
   });
+  timelineGrid.addEventListener('click',e=>{
+    const button=e.target.closest('.meeting-remove');
+    if(!button)return;
+    e.stopPropagation();
+    const code=button.closest('.course-timeline-event').dataset.owner;
+    hideTooltip();hidePlayhead();
+    removeAdvisingSelection(code);
+    if(e.detail===0)[...tray.children].find(el=>el.dataset.owner===code)?.focus({preventScroll:true});
+  });
   timelineGrid.addEventListener('contextmenu',e=>{
     if(e.target.closest('.course-timeline-event')&&(hold||e.pointerType==='touch'))e.preventDefault();
   });
@@ -6881,6 +6924,7 @@ html.timeline-holding {overflow-anchor:none}
   },true);
   timelineGrid.addEventListener('pointerdown',e=>{
     suppressTarget=null;
+    if(e.target.closest('.meeting-remove'))return;
     const node=e.target.closest('.course-timeline-event');
     if(node&&e.isPrimary&&e.button===0){
       beginHold(node,e.pointerId,e.clientX,e.clientY);
@@ -6942,7 +6986,7 @@ html.timeline-holding {overflow-anchor:none}
   timelineGrid.addEventListener('timeline-refresh',clearHold);
 
   function findTarget(node){
-    return node instanceof Element?node.closest(selector):null;
+    return node instanceof Element&&!node.closest('.meeting-remove')?node.closest(selector):null;
   }
   function referenceTrack(){
     return timelineGrid?.querySelector('.course-timeline-track')||null;
@@ -7123,6 +7167,7 @@ html.timeline-holding {overflow-anchor:none}
     },{passive:true});
 
     timelineGrid.addEventListener('pointerdown',event=>{
+      if(event.target.closest('.meeting-remove')){touchTapStart=null;return}
       const handle=event.target instanceof Element?event.target.closest('.course-timeline-playhead-handle'):null;
       if(handle){
         event.preventDefault();
