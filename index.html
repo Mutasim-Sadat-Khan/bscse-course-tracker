@@ -1831,32 +1831,12 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <script id="graphics-controller">
 (() => {
   const root=document.documentElement;
-  const key='nsu-graphics-v1', learned=key+'-temporary-v2';
+  const key='nsu-graphics-v1';
   const levels=['performance','balanced','high'];
   function read(k){try{return localStorage.getItem(k)}catch{return null}}
   function save(k,v){try{localStorage.setItem(k,v)}catch{}}
-  // Do not inherit permanent downgrades from the old resolution-based rules.
-  const retryAfter=15*60*1000;
-  let retryAt=0;
-  function initial(){
-    retryAt=0;
-    const ram=navigator.deviceMemory;
-    if(ram>0 && ram<=2)return 'performance';
-    try{
-      const cached=JSON.parse(read(learned));
-      if(cached && ['balanced','performance'].includes(cached.level) &&
-          cached.until>Date.now() && cached.until<=Date.now()+retryAfter){
-        retryAt=cached.until;
-        return cached.level;
-      }
-    }catch{}
-    const phone=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    const cores=navigator.hardwareConcurrency;
-    if(phone&&(!ram||ram<=4||!cores||cores<=4))return 'balanced';
-    return 'high';
-  }
   function preference(){const p=read(key);return levels.includes(p)?p:'auto'}
-  let choice=preference(),level=choice==='auto'?initial():choice;
+  let choice=preference(),level=choice==='auto'?'high':choice;
   root.dataset.graphics=level;
   document.addEventListener('DOMContentLoaded',()=>{
     const panel=document.getElementById('graphicsPanel'),button=document.getElementById('graphicsButton');
@@ -1873,86 +1853,76 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}
     });
     display();
-    // Sample short visible windows. Compare against an absolute frame budget:
-    // a consistently slow device should not set its own target to 30 fps.
-    let frame=0, previous=null, gaps=[], activeUntil=0, lastSample=0;
-    let slow=0, smooth=0, lastGesture=-Infinity, cooldown=performance.now()+800;
-    let wakeup=0;
+    // Only measured frames per second determine Automatic quality.
+    // Count consecutive, non-overlapping one-second windows while visible.
+    let frame=null, start=null, frames=0, slow=0, smooth=0;
+    const recovery={performance:8,balanced:8};
+    let lastUpgrade=null;
     function cancel(){
-      cancelAnimationFrame(frame);clearTimeout(wakeup);
-      frame=0;previous=null;gaps=[];slow=smooth=0;activeUntil=0;lastGesture=-Infinity;
+      if(frame!==null)cancelAnimationFrame(frame);
+      frame=start=null;
+      frames=slow=smooth=0;
     }
     function schedule(){
-      clearTimeout(wakeup);
-      if(choice==='auto'&&!document.hidden&&!panel.open)
-        wakeup=setTimeout(monitor,Math.max(100,cooldown-performance.now()+100));
+      if(frame===null&&choice==='auto'&&!document.hidden&&!panel.open)
+        frame=requestAnimationFrame(sample);
     }
     function apply(next){
-      cancel();level=next;root.dataset.graphics=next;display();
+      cancel();
+      level=next;
+      root.dataset.graphics=level;
+      display();
       window.dispatchEvent(new Event('nsu:graphics'));
-      cooldown=performance.now()+650;
       schedule();
     }
+    function setChoice(value){
+      choice=value;
+      lastUpgrade=null;
+      recovery.performance=recovery.balanced=8;
+      apply(choice==='auto'?'high':choice);
+    }
     panel.addEventListener('change',e=>{
-      choice=e.target.value;save(key,choice);
-      if(choice==='auto')save(learned,'');
-      apply(choice==='auto'?initial():choice);
+      save(key,e.target.value);
+      setChoice(e.target.value);
     });
     function sync(){
-      const p=preference(), next=p==='auto'?initial():p;
-      if(p!==choice||next!==level){choice=p;apply(next)}
+      const p=preference();
+      if(p!==choice)setChoice(p);
+      else schedule();
     }
-    window.addEventListener('storage',e=>{if(!e.key||e.key===key||e.key===learned)sync()});
-    window.addEventListener('pageshow',e=>{if(e.persisted)sync();schedule()});
+    window.addEventListener('storage',e=>{if(!e.key||e.key===key)sync()});
+    window.addEventListener('pageshow',sync);
+    window.addEventListener('pagehide',cancel);
     function sample(now){
-      frame=0;
-      if(document.hidden||choice!=='auto'||level==='performance'||panel.open){cancel();return}
-      if(previous!==null&&now>previous)gaps.push(Math.min(now-previous,250));
-      previous=now;
-      const span=gaps.reduce((sum,ms)=>sum+ms,0);
-      if(span>=750){
-        const fps=1000*gaps.length/span;
-        const late=gaps.filter(ms=>ms>26).length/gaps.length;
-        const stalls=gaps.filter(ms=>ms>50).length;
-        const high=level==='high';
-        const bad=high?(fps<45||late>.22||stalls>=3):(fps<29||stalls>=4);
-        slow=bad?slow+1:0;
-        gaps=[];lastSample=now;
-        if(slow>=2||fps<(high?24:16)){
-          const next=high?'balanced':'performance';
-          retryAt=Date.now()+retryAfter;
-          save(learned,JSON.stringify({level:next,until:retryAt}));
+      frame=null;
+      if(document.hidden||choice!=='auto'||panel.open){cancel();return}
+      if(start===null)start=now;
+      else frames++;
+      const elapsed=now-start;
+      if(elapsed>=1000){
+        const fps=frames*1000/elapsed;
+        start=now;frames=0;
+        const down=level==='high'?45:level==='balanced'?30:0;
+        const up=level==='performance'?40:level==='balanced'?55:Infinity;
+        slow=fps<down-0.001?slow+1:0;
+        smooth=fps>=up-0.001?smooth+1:0;
+        if(slow>=3){
+          const next=level==='high'?'balanced':'performance';
+          // If a higher level proved too heavy, require a longer smooth run
+          // before trying it again. Never carry this history to a new page.
+          if(lastUpgrade===next)recovery[next]=Math.min(64,recovery[next]*2);
+          lastUpgrade=null;
           apply(next);return;
         }
-        // On constrained phones try High only after smooth active use.
-        // Idle animation alone is not evidence of smooth scrolling.
-        if(!high&&!retryAt){
-          if(fps<55||late>.06)smooth=0;
-          else if(now-lastGesture<750)smooth++;
-          if(smooth>=3){apply('high');return}
+        if(level!=='high'&&smooth>=recovery[level]){
+          lastUpgrade=level;
+          apply(level==='performance'?'balanced':'high');return;
         }
       }
-      if(now<activeUntil)frame=requestAnimationFrame(sample);
-      else {previous=null;gaps=[]}
-    }
-    function monitor(event){
-      const now=performance.now();
-      if(choice!=='auto'||document.hidden||panel.open)return;
-      if(retryAt&&Date.now()>=retryAt){
-        retryAt=0;
-        if(level==='performance'){apply('balanced');return}
-      }
-      if(level==='performance')return;
-      if(event&&(event.type==='scroll'||event.type==='touchmove'||event.type==='input'))lastGesture=now;
-      if(now<cooldown)return;
-      if(now-lastSample>15000)slow=smooth=0;
-      activeUntil=now+2600;
-      if(!frame)frame=requestAnimationFrame(sample);
+      schedule();
     }
     document.addEventListener('visibilitychange',()=>{cancel();schedule()});
     panel.addEventListener('close',schedule);
-    for(const name of ['scroll','touchmove','pointerdown','input'])
-      window.addEventListener(name,monitor,{capture:true,passive:true});
     schedule();
   });
 })();
@@ -2151,7 +2121,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 </head>
 <body><dialog id="graphicsPanel" aria-labelledby="graphicsTitle">
   <header><h2 id="graphicsTitle">Graphics quality</h2><button type="button" aria-label="Close graphics settings">×</button></header>
-  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Adjusts to device capacity and frame rate</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Starts on High and adjusts to sustained FPS</small></span></label>
   <label><input type="radio" name="graphicsMode" value="high"><span><b>High</b><small>Full glass blur and flowing colors</small></span></label>
   <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Reduced effects and slower background animation</small></span></label>
   <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Solid colors · No blur, shadows or animation</small></span></label>
