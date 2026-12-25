@@ -2085,12 +2085,13 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 }
 </style>
 <style id="adaptive-header">
+.tracker-identity {display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;grid-area:identity}
 @media screen and (pointer:coarse),screen and (max-width:700px) {
   html[data-graphics="balanced"]:root {--blur:none!important}
 }
 @media screen and (max-width:1024px) {
-  html body main .topline {display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;
-    grid-template-areas:"curriculum curriculum install" "badge credit controls";
+  html body main .topline {display:grid!important;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"curriculum install" "identity controls";
     align-items:center!important;column-gap:8px!important;row-gap:10px!important;min-width:0}
   html body main .topline .top-actions {display:contents!important}
   #curriculumEyebrow {grid-area:curriculum;min-width:0;width:auto;line-height:1.4;overflow-wrap:anywhere}
@@ -2098,14 +2099,12 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     margin:0;min-height:34px;padding:6px 10px;font-size:12px}
   html body main .topline .top-actions #trackerBadge {grid-area:badge;justify-self:start;min-width:0;
     padding:7px 9px;gap:5px;font-size:11px;white-space:normal;line-height:1.25}
-  html body main .topline .top-actions .developer-credit {grid-area:credit;justify-self:center;
+  html body main .topline .top-actions .developer-credit {grid-area:credit;justify-self:start;
     padding:7px 10px!important;font-size:11px;line-height:1.3;text-align:center;white-space:normal;min-width:0}
   html body main .topline .top-actions .appearance {grid-area:controls;display:flex;
     flex-wrap:nowrap;align-items:center;justify-self:end;gap:6px}
 }
-@media screen and (min-width:541px) and (max-width:1024px) {
-  html body main .topline {grid-template-columns:auto minmax(0,1fr) auto}
-}
+
 @media screen and (max-width:700px) {
   html body main .topline .appearance #themeLabel,html body main .topline .appearance .theme-icon {display:none}
   html body main .topline .appearance #themeToggle {min-height:36px;padding:5px 7px;gap:0}
@@ -2114,7 +2113,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 @media screen and (max-width:540px) {
   html body main .topline {grid-template-columns:minmax(0,1fr) auto;
     grid-template-areas:"curriculum install" "badge controls" "credit credit"}
-  html body main .topline .top-actions .developer-credit {justify-self:center}
+  .tracker-identity {display:contents}
   #curriculumEyebrow {font-size:10px;letter-spacing:.035em;text-wrap:balance}
 }
 </style>
@@ -2133,8 +2132,10 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <div class="topline">
 <div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
 <div class="top-actions">
+<div class="tracker-identity">
 <span class="pill" id="trackerBadge">Offline course tracker</span>
 <span class="developer-credit">Developed by Mutasim Sadat Khan</span>
+</div>
 <div class="appearance"><button aria-label="Switch to light mode" aria-pressed="true" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
 <span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span>
 <span id="themeLabel">Light mode</span>
