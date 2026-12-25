@@ -1756,8 +1756,10 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   }
   html[data-graphics="performance"] body {background:var(--sky)!important}
   html[data-graphics="performance"] body::before,
-  html[data-graphics="performance"] .ambient-field,
-  html[data-graphics="performance"] .motion-control {display:none!important;content:none!important}
+  html[data-graphics="performance"] .ambient-field {display:none!important;content:none!important}
+  /* Keep the control's footprint when Automatic switches off motion. */
+  html[data-graphics="performance"] .motion-control {opacity:.5;cursor:not-allowed}
+  html[data-graphics="performance"] .motion-control input {cursor:not-allowed}
   html[data-graphics="performance"] :is(body,body *),
   html[data-graphics="performance"] *::before,
   html[data-graphics="performance"] *::after {
@@ -1846,6 +1848,9 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       panel.querySelector('output').textContent='Current quality · '+label();
       button.title='Graphics quality · '+(choice==='auto'?'Automatic · ':'')+label();
       button.setAttribute('aria-label',button.title);
+      const pause=document.getElementById('pauseAmbient');
+      pause.disabled=level==='performance';
+      pause.parentElement.title=pause.disabled?'Background animation is off in Performance mode':'Pause or resume background animation';
     }
     button.onclick=()=>{display();panel.showModal()};
     panel.querySelector('button').onclick=()=>panel.close();
@@ -2085,23 +2090,24 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 }
 </style>
 <style id="adaptive-header">
-.tracker-identity {display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;grid-area:identity}
+@media screen {
+  .topline .appearance .developer-credit,.topline .appearance #themeToggle {align-self:stretch}
+  .topline .appearance .developer-credit {justify-content:center;padding:0 12px;min-width:0}
+}
 @media screen and (pointer:coarse),screen and (max-width:700px) {
   html[data-graphics="balanced"]:root {--blur:none!important}
 }
 @media screen and (max-width:1024px) {
   html body main .topline {display:grid!important;grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"curriculum install" "identity controls";
+    grid-template-areas:"curriculum install" "controls controls";
     align-items:center!important;column-gap:8px!important;row-gap:10px!important;min-width:0}
   html body main .topline .top-actions {display:contents!important}
   #curriculumEyebrow {grid-area:curriculum;min-width:0;width:auto;line-height:1.4;overflow-wrap:anywhere}
   html body main .topline .top-actions #installAppBtn {grid-area:install!important;justify-self:end;
     margin:0;min-height:34px;padding:6px 10px;font-size:12px}
-  html body main .topline .top-actions #trackerBadge {grid-area:badge;justify-self:start;min-width:0;
-    padding:7px 9px;gap:5px;font-size:11px;white-space:normal;line-height:1.25}
-  html body main .topline .top-actions .developer-credit {grid-area:credit;justify-self:start;
-    padding:7px 10px!important;font-size:11px;line-height:1.3;text-align:center;white-space:normal;min-width:0}
-  html body main .topline .top-actions .appearance {grid-area:controls;display:flex;
+  html body main .topline .top-actions .developer-credit {
+    padding:0 9px!important;font-size:11px;line-height:1.2;text-align:center;white-space:normal;min-width:0}
+  html body main .topline .top-actions .appearance {grid-area:controls;display:flex;max-width:100%;min-width:0;
     flex-wrap:nowrap;align-items:center;justify-self:end;gap:6px}
 }
 
@@ -2111,9 +2117,9 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   html body main .topline .appearance #graphicsButton,html body main .topline .appearance .motion-control {width:36px;height:36px}
 }
 @media screen and (max-width:540px) {
-  html body main .topline {grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"curriculum install" "badge controls" "credit credit"}
-  .tracker-identity {display:contents}
+  html body main .topline .top-actions .appearance {width:100%}
+  html body main .topline .top-actions .developer-credit {flex:1;font-size:clamp(9px,2.85vw,11px);padding:0 5px!important;text-wrap:balance}
+  html body main .topline .appearance #themeToggle {flex:none}
   #curriculumEyebrow {font-size:10px;letter-spacing:.035em;text-wrap:balance}
 }
 </style>
@@ -2132,11 +2138,8 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <div class="topline">
 <div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
 <div class="top-actions">
-<div class="tracker-identity">
-<span class="pill" id="trackerBadge">Offline course tracker</span>
-<span class="developer-credit">Developed by Mutasim Sadat Khan</span>
-</div>
-<div class="appearance"><button aria-label="Switch to light mode" aria-pressed="true" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
+<div class="appearance"><span class="developer-credit">Developed by Mutasim Sadat Khan</span>
+<button aria-label="Switch to light mode" aria-pressed="true" class="theme-toggle" id="themeToggle" title="Toggle light or dark mode" type="button">
 <span aria-hidden="true" class="theme-icon" id="themeIcon">☾</span>
 <span id="themeLabel">Light mode</span>
 <span aria-hidden="true" class="switch-track"><span class="switch-thumb"></span></span>
@@ -3734,7 +3737,6 @@ function updateButtons() {
     byId('connectBtn').hidden = true;
     byId('changeFileBtn').hidden = true;
     byId('saveBtn').textContent = '💾 Save now';
-    byId('trackerBadge').textContent = 'Course tracker';
     byId('saveGuide').innerHTML = '<strong>Auto-save is ON.</strong> Changes save locally and sync online. Guest backup is tied to this browser. Sign in with Google for recovery across devices.';
     byId('saveGuide').hidden = false;
     byId('saveBtn').title = 'Save locally and sync when online';
