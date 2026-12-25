@@ -2307,9 +2307,8 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     <p class="course-timeline-empty" id="courseTimelineEmpty">Your timetable is empty. Choose a section to add your first class.</p>
     <section class="timeline-plan" aria-labelledby="timelinePlanTitle">
       <h3 id="timelinePlanTitle">Pre-advising courses</h3>
-      <p id="timelinePlanHelp">Hold and drag a course onto the timetable, or tap it to browse sections.</p>
+      <p id="timelinePlanHelp">Hold and drag a course onto the timetable.</p>
       <div id="timelineCourses"></div>
-      <div id="timelineChoices" hidden></div>
     </section>
   </div>
   <div class="toolbar-actions advising-export-actions section-export-actions course-timeline-export-actions" aria-label="Export course timeline">
@@ -2986,9 +2985,7 @@ function sizeTimelineCourses(){
 }
 const courseWidthObserver=new ResizeObserver(sizeTimelineCourses);
 function renderTimelineCourses(){
-  const tray=byId('timelineCourses'), choices=byId('timelineChoices');
-  choices.hidden=true;
-  choices.replaceChildren();
+  const tray=byId('timelineCourses');
   // Filter only the draggable list. Keep the original plan and credit totals intact.
   const scheduled=new Set(advisingSelections.flatMap(item=>[item.courseCode,item.labCourseCode]).filter(Boolean));
   tray.innerHTML=preAdvisedIds.map(id=>{
@@ -2999,11 +2996,11 @@ function renderTimelineCourses(){
     const label=code||displayCourseName(course).split(':')[0].trim();
     const status=code?'':' · Not offered';
     return `<button type="button" class="timeline-course" data-id="${esc(id)}" data-owner="${esc(code)}"
-      aria-controls="timelineChoices" aria-expanded="false" aria-describedby="timelinePlanHelp"
+      aria-describedby="timelinePlanHelp"
       ${code?'':'disabled'}>${esc(label+status)}</button>`;
   }).join('');
   byId('timelinePlanHelp').textContent=tray.childElementCount
-    ?'Hold and drag a course onto the timetable, or tap it to browse sections.'
+    ?'Hold and drag a course onto the timetable.'
     :preAdvisedIds.length?'All pre-advised courses are scheduled.'
     :'Add courses in Pre-Advising Course Selection to see them here.';
 }
@@ -6589,16 +6586,13 @@ html.timeline-holding {overflow-anchor:none}
 .previewing .meeting-remove {visibility:hidden}
 @media print {.meeting-remove {display:none!important}}
 #timelineCourses .timeline-course:active {cursor:grabbing;transform:none}
-#timelineCourses .timeline-course[aria-expanded=true] {outline:2px solid var(--accent);outline-offset:2px}
 #timelineCourses .timeline-course:disabled {background:var(--line);color:var(--muted);cursor:default;touch-action:auto}
-#timelineChoices {margin-top:12px;overflow:auto}
-#timelineChoices>table {width:100%;min-width:0;border-collapse:collapse}
-#timelineChoices>table>tbody>tr>td {padding:0}
 @media print {.timeline-plan {display:none!important}}
 #courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
-.previewing .course-timeline-event.split-row {clip-path:inset(0 0 5px 0 round 5px)}
+/* A shared row starts at 8px. Leave 3px clear before the lower option at 25px. */
+.previewing .course-timeline-event.split-row {height:14px;box-shadow:none}
 .timeline-option.blocked.group-open {outline-color:var(--blocked-line)}
 .timeline-menu {
   position:fixed;z-index:2147483647;pointer-events:none;display:grid;gap:3px;
@@ -6631,7 +6625,22 @@ html.timeline-holding {overflow-anchor:none}
 }
 
 #courseTimelineGrid.dragging, #courseTimelineGrid.dragging :is(.course-timeline-event,.timeline-course) {cursor:grabbing}
-.dragging :is(.course-timeline-event,.timeline-course).moving {opacity:.32}
+.dragging .course-timeline-event.moving:not(.held-course) {opacity:.32}
+/* Highlight only the grabbed bar. An inset rim is visible even at track edges. */
+#courseTimelineGrid .course-timeline-event.held-course,
+#timelineCourses .timeline-course.held-course {
+  z-index:5;opacity:1;outline:2px solid #70ffce;outline-offset:0;
+  border-color:#fff;box-shadow:inset 0 0 5px #86ffcd99,0 0 6px 2px #2ee8a6,0 0 15px 3px #00b57b88;
+}
+#courseTimelineGrid .course-timeline-event.held-course.split-row {
+  clip-path:none;outline-width:1px;box-shadow:inset 0 0 5px #a2ffdc,0 -3px 6px #22da93;
+}
+html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .held-course {
+  outline:2px solid #38efb1!important;border-color:white!important;
+}
+.timeline-lift:not(.locked) {box-shadow:0 0 0 1px #94ffcf,0 0 10px #18d692}
+.timeline-caption {max-width:calc(100vw - 12px);overflow:hidden;text-overflow:ellipsis}
+
 .timeline-option.linked {background:color-mix(in srgb,var(--option-line) 20%,transparent);box-shadow:inset 0 0 0 1px var(--option-line)}
 .timeline-option.snapped {background:var(--option-line);color:var(--light)}
 .timeline-lift,.timeline-caption {
@@ -6682,13 +6691,13 @@ html.timeline-holding {overflow-anchor:none}
   const idleHint=hint.textContent;
   const meta=timelineGrid.closest('.course-timeline-content').querySelector('.course-timeline-meta');
   const tray=document.getElementById('timelineCourses');
-  const choices=document.getElementById('timelineChoices');
   let hold=null, suppressTarget=null, suppressUntil=0;
   function clearHold(){
     if(!hold)return;
     const h=hold;hold=null;
     clearTimeout(h.timer);
     closeGroup(h);
+    h.node.classList.remove('held-course');
     cancelAnimationFrame(h.frame);
     h.lift?.remove();h.caption?.remove();
     timelineGrid.classList.remove('dragging');
@@ -6761,6 +6770,7 @@ html.timeline-holding {overflow-anchor:none}
       el.style.height=el.getBoundingClientRect().height+'px';
       el.style.overflow='hidden';
     }
+    h.node.classList.add('held-course');
     h.visible=true;touchTapStart=null;hideTooltip();hidePlayhead();
     const box=timelineGrid.parentElement;
     h.scroll=box.scrollLeft;
@@ -6918,6 +6928,20 @@ html.timeline-holding {overflow-anchor:none}
       const row=groupChoice(h);
       if(row!==undefined)return row;
     }
+    // A passing time slot must not open a menu while the finger is panning.
+    if(h.touch&&!release){
+      const box=timelineGrid.parentElement,view=box.getBoundingClientRect();
+      const nearSide=h.cy>=view.top&&h.cy<=view.bottom&&(
+        (h.cx<view.left+22&&box.scrollLeft>1)||
+        (h.cx>view.right-22&&box.scrollLeft+box.clientWidth<box.scrollWidth-1));
+      const grid=timelineGrid.getBoundingClientRect();
+      const nearEnd=(h.cy<24&&grid.top<0)||(h.cy>innerHeight-24&&grid.bottom>innerHeight);
+      if(nearSide||nearEnd){
+        clearTimeout(h.groupTimer);
+        h.hoverGroup=null;
+        return null;
+      }
+    }
     const next=nearestMarker(h);
     const group=next?.grouped&&inside(h.cx,h.cy,next.rect,2)?next:null;
     if(!release&&group!==h.hoverGroup){
@@ -7004,7 +7028,7 @@ html.timeline-holding {overflow-anchor:none}
     h.lift.style.transform='translate3d('+(h.px-width/2)+'px,'+(h.py-11)+'px,0) rotate('+Math.max(-5,Math.min(5,h.vx*.003))+'deg)';
     h.lift.classList.toggle('locked',!!r&&Math.hypot(h.px-x,h.py-y)<1);
     const left=Math.max(6,Math.min(innerWidth-h.captionWidth-6,h.px-h.captionWidth/2));
-    const top=h.py<78?h.py+34:h.py-(h.touch?76:54);
+    const top=Math.max(4,Math.min(innerHeight-h.caption.offsetHeight-4,h.py<78?h.py+34:h.py-(h.touch?76:54)));
     h.caption.style.transform='translate3d('+left+'px,'+top+'px,0)';
     h.frame=requestAnimationFrame(time=>drawDrag(h,time));
   }
@@ -7018,16 +7042,6 @@ html.timeline-holding {overflow-anchor:none}
     beginHold(node,e.pointerId,e.clientX,e.clientY);
     hold.touch=e.pointerType==='touch';
     try{node.setPointerCapture(e.pointerId)}catch{}
-  });
-  // Short taps and keyboard activation reuse the planner's section controls.
-  tray.addEventListener('click',e=>{
-    const node=e.target.closest('.timeline-course:enabled');
-    if(!node||(e.detail&&node===suppressTarget&&Date.now()<suppressUntil))return;
-    const open=node.getAttribute('aria-expanded')!=='true';
-    for(const button of tray.children)button.setAttribute('aria-expanded',String(open&&button===node));
-    choices.hidden=!open;
-    choices.innerHTML=open?'<table><tbody>'+renderOfferedSections(courseById.get(node.dataset.id))+'</tbody></table>':'';
-    if(open&&choices.getBoundingClientRect().bottom>innerHeight)tray.scrollIntoView({block:'start',behavior:'instant'});
   });
   timelineGrid.addEventListener('click',e=>{
     const button=e.target.closest('.meeting-remove');
@@ -7108,6 +7122,8 @@ html.timeline-holding {overflow-anchor:none}
   window.addEventListener('keyup',e=>{if(e.key===' '&&hold?.id==='keyboard')clearHold()});
   timelineGrid.addEventListener('focusout',()=>{if(hold?.id==='keyboard')clearHold()});
   window.addEventListener('blur',clearHold);
+  // A rotation invalidates pointer coordinates and the floating menu's bounds.
+  window.matchMedia('(orientation: portrait)').addEventListener('change',clearHold);
   document.addEventListener('visibilitychange',clearHold);
   timelineGrid.addEventListener('timeline-refresh',clearHold);
 
