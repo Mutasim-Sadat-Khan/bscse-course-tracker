@@ -2303,7 +2303,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
       <div class="course-timeline-grid" id="courseTimelineGrid"></div>
     </div>
-    <p id="timelineHint" aria-live="polite">Hold a course below or a scheduled class. Drag to a green class or blue lab and release. Pause on +N to choose a section. Red means unavailable.</p>
+    <p id="timelineHint" aria-live="polite">Hold a course below or a scheduled class. Drag to a green class or blue lab and release. Pause on +N to choose a section or on a red line to see conflicts.</p>
     <p class="course-timeline-empty" id="courseTimelineEmpty">Your timetable is empty. Choose a section to add your first class.</p>
     <section class="timeline-plan" aria-labelledby="timelinePlanTitle">
       <h3 id="timelinePlanTitle">Pre-advising courses</h3>
@@ -2977,8 +2977,8 @@ function sizeTimelineCourses(){
   if(!track)return;
   const span=Number(grid.dataset.timelineEnd)-Number(grid.dataset.timelineStart);
   const pixelsPerMinute=track.getBoundingClientRect().width/span;
-  for(const chip of byId('timelineCourses').children){
-    const rows=offeredByCode.get(chip.dataset.owner)||[];
+  for(const chip of byId('timelineCourses').querySelectorAll('.timeline-course')){
+    const rows=offeredByCode.get(chip.dataset.meetingCode)||[];
     const time=rows.map(row=>parseOfferedSchedule(row.Time)).find(Boolean);
     chip.style.width=(time?time.end-time.start:90)*pixelsPerMinute+'px';
   }
@@ -2994,13 +2994,14 @@ function renderTimelineCourses(){
     const code=offeredCodeForCourse(course);
     if(scheduled.has(code))return '';
     const label=code||displayCourseName(course).split(':')[0].trim();
-    const status=code?'':' · Not offered';
-    return `<button type="button" class="timeline-course" data-id="${esc(id)}" data-owner="${esc(code)}"
-      aria-describedby="timelinePlanHelp"
-      ${code?'':'disabled'}>${esc(label+status)}</button>`;
+    const lab=code&&pairedLabCodeForCourse(course,code);
+    const button=meeting=>`<button type="button" class="timeline-course" data-id="${esc(id)}"
+      data-owner="${esc(code)}" data-meeting-code="${esc(meeting)}" aria-describedby="timelinePlanHelp"
+      ${code?'':'disabled'}>${esc(meeting||label+' · Not offered')}</button>`;
+    return lab?`<span class="timeline-pair" role="group" aria-label="${esc(code)} lecture and lab">${button(code)}${button(lab)}</span>`:button(code);
   }).join('');
   byId('timelinePlanHelp').textContent=tray.childElementCount
-    ?'Hold and drag a course onto the timetable.'
+    ?'Drag a course onto the timetable. For a linked pair, hold either course to see its matching times.'
     :preAdvisedIds.length?'All pre-advised courses are scheduled.'
     :'Add courses in Pre-Advising Course Selection to see them here.';
 }
@@ -6567,6 +6568,8 @@ html.timeline-holding {overflow-anchor:none}
 #timelinePlanTitle {font:800 15px/1.3 system-ui;color:var(--ink);margin:0}
 #timelinePlanHelp {font:500 12px/1.5 system-ui;color:var(--muted);margin:4px 0 0}
 #timelineCourses {display:flex;flex-wrap:wrap;gap:8px}
+.timeline-pair {display:flex;gap:5px;max-width:100%;flex-wrap:nowrap;align-items:center}
+#timelineCourses .timeline-pair .timeline-course {flex:0 1 auto}
 #timelineCourses:not(:empty) {margin-top:10px}
 
 #timelineCourses .timeline-course {
@@ -6591,7 +6594,7 @@ html.timeline-holding {overflow-anchor:none}
 #courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
-/* A shared row starts at 8px. Leave 3px clear before the lower option at 25px. */
+/* Leave room below a selected meeting for another available section. */
 .previewing .course-timeline-event.split-row {height:14px;box-shadow:none}
 .timeline-option.blocked.group-open {outline-color:var(--blocked-line)}
 .timeline-menu {
@@ -6643,6 +6646,21 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
 
 .timeline-option.linked {background:color-mix(in srgb,var(--option-line) 20%,transparent);box-shadow:inset 0 0 0 1px var(--option-line)}
 .timeline-option.snapped {background:var(--option-line);color:var(--light)}
+.timeline-option.conflict-bar {
+  top:32px;height:4px;border:none;border-radius:3px;background:var(--blocked-line);z-index:6
+}
+.timeline-option.conflict-bar.group-open {outline-width:1px;outline-offset:0}
+.timeline-option.partner {
+  color:var(--muted);background:color-mix(in srgb,var(--muted) 10%,transparent);
+  border-color:color-mix(in srgb,var(--muted) 60%,transparent);border-style:dashed;border-width:1px
+}
+.timeline-option.partner.linked {
+  border:1px solid var(--option-line);background:var(--option-line);color:var(--light);z-index:5
+}
+.timeline-menu.conflicts {overflow-y:auto;scrollbar-width:thin}
+.timeline-menu.conflicts .timeline-menu-item {flex-wrap:wrap;gap:1px 8px;align-content:center}
+.timeline-menu.conflicts small {display:block;width:100%;font-size:10px}
+
 .timeline-lift,.timeline-caption {
   position:fixed;top:0;left:0;z-index:2147483646;pointer-events:none;
   border-radius:7px;background:#12794f;color:white;box-shadow:0 5px 14px #002f293b;
@@ -6720,11 +6738,11 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
   // Preserve the grabbed point, even when the legend wraps or earlier days grow.
   function alignHeldCourse(h){
     if(!h.anchor)return;
-    const shift=h.node.getBoundingClientRect().top-h.anchor.top;
+    const shift=timelineGrid.getBoundingClientRect().top-h.anchor.top;
     if(!shift)return;
     window.scrollBy({top:shift,behavior:'instant'});
     // At the document end a shorter hint can leave too little scroll range.
-    const remaining=h.node.getBoundingClientRect().top-h.anchor.top;
+    const remaining=timelineGrid.getBoundingClientRect().top-h.anchor.top;
     if(remaining>1){
       hint.style.paddingBottom=Math.ceil(remaining)+'px';
       window.scrollBy({top:remaining,behavior:'instant'});
@@ -6741,6 +6759,8 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
     h.chosen=chosen;
     h.targets=[];
     const lab=chosen.labCourseCode;
+    h.fromLab=!!lab&&h.node.dataset.meetingCode===lab;
+    h.partners=[];
     const slots=[];
     let count=0,blockedCount=0,untimed=0;
     for(const row of offeredByCode.get(code)||[]){
@@ -6764,7 +6784,7 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
     }
     if(h.id!=='keyboard'){
       document.documentElement.classList.add('timeline-holding');
-      h.anchor={top:h.node.getBoundingClientRect().top,scrollY:window.scrollY};
+      h.anchor={top:timelineGrid.getBoundingClientRect().top,scrollY:window.scrollY};
     }
     for(const el of [meta,hint]){
       el.style.height=el.getBoundingClientRect().height+'px';
@@ -6788,46 +6808,60 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
     timelineGrid.classList.add('previewing');
     const trackWidth=referenceTrack().clientWidth;
     for(const track of timelineGrid.querySelectorAll('.course-timeline-track')){
-      const groups=new Map();
-      for(const slot of slots){
-        if(slot.day!==track.dataset.day)continue;
-        const key=slot.start+'-'+slot.end;
-        if(!groups.has(key))groups.set(key,[]);
-        groups.get(key).push(slot);
+      const daily=slots.filter(slot=>slot.day===track.dataset.day);
+      const overlaps=(a,b)=>a.start<b.end&&b.start<a.end;
+      const events=[...track.querySelectorAll('.course-timeline-event')].map(el=>({
+        el,start:+el.dataset.startMinute,end:+el.dataset.endMinute
+      }));
+      const groups=new Map(),bars=[];
+      // Union overlapping unavailable intervals, keeping each original time for the list.
+      for(const slot of daily.sort((a,b)=>a.start-b.start||a.end-b.end)){
+        if(slot.blocked){
+          const last=bars.at(-1);
+          if(last&&slot.start<last.end){
+            last.end=Math.max(last.end,slot.end);
+            last.items.push(slot);
+          }else bars.push({start:slot.start,end:slot.end,items:[slot]});
+          continue;
+        }
+        const key=[slot.start,slot.end,slot.lab].join('/');
+        if(!groups.has(key))groups.set(key,{start:slot.start,end:slot.end,items:[],partner:slot.lab!==h.fromLab});
+        groups.get(key).items.push(slot);
       }
-      const events=[...track.querySelectorAll('.course-timeline-event')];
-      const lanes=[events.map(el=>({start:+el.dataset.startMinute,end:+el.dataset.endMinute,el}))];
-      const entries=[...groups.values()].sort((a,b)=>a[0].start-b[0].start||a[0].end-b[0].end);
-      for(const items of entries){
-        items.sort((a,b)=>Number(a.blocked)-Number(b.blocked)||Number(a.section)-Number(b.section));
-        const slot=items[0], grouped=items.length>1;
-        const overlaps=item=>slot.start<item.end&&item.start<slot.end;
-        let lane=lanes.findIndex(list=>!list.some(overlaps));
+      const entries=[...groups.values()].sort((a,b)=>Number(a.partner)-Number(b.partner)||a.start-b.start);
+      const lanes=[events.slice()];
+      for(const entry of entries){
+        let lane=lanes.findIndex(list=>!list.some(item=>overlaps(item,entry)));
         if(lane<0){lane=lanes.length;lanes.push([])}
-        for(const event of lanes[0])if(event.el&&overlaps(event))event.el.classList.add('split-row');
-        const marker=document.createElement('span');
-        marker.className='timeline-option'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
-        marker.dataset.sections=items.map(item=>item.section).join(',');
-        const label=slot.faculty+' · '+slot.section+(grouped?' +'+(items.length-1):'');
-        marker.textContent=label;
-        marker.setAttribute('aria-label',items.map(item=>item.course+' · '+item.faculty+' · '+item.section+(item.blocked?' unavailable':'')).join(', '));
-        if(grouped)marker.classList.add('grouped');
-        if(slot.blocked)marker.setAttribute('aria-disabled','true');
-        const pixels=(slot.end-slot.start)/span*trackWidth;
-        marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;font-size:'+Math.min(10,Math.max(8,(pixels-6)/(label.length*.62)))+'px';
-        track.append(marker);
-        const target={marker,slot,items,section:grouped?null:slot.section,grouped,lane,start:slot.start,end:slot.end};
-        lanes[lane].push(target);
-        if(!slot.blocked||grouped)h.targets.push(target);
+        entry.lane=lane;
+        lanes[lane].push(entry);
+        for(const event of events)if(overlaps(event,entry))event.el.classList.add('split-row');
       }
-      // Fit distinct, partially overlapping times inside the existing day.
-      for(const target of lanes.flat()){
-        if(!target.marker)continue;
-        const depth=lanes.reduce((n,list,i)=>list.some(t=>t.start<target.end&&target.start<t.end)?i+1:n,1);
-        const shared=lanes[0].some(t=>t.el&&t.start<target.end&&target.start<t.end);
-        const step=shared?12/Math.max(1,depth-1):36/depth;
-        target.marker.style.top=(shared?25+step*(target.lane-1):depth===1?8:1+step*target.lane)+'px';
-        target.marker.style.height=(shared?step:depth===1?22:step-1)+'px';
+      for(const entry of [...entries,...bars]){
+        const {items,partner}=entry,slot=items[0];
+        const grouped=slot.blocked||items.length>1;
+        const marker=document.createElement('span');
+        marker.className='timeline-option'+(slot.lab?' lab':'')+(slot.blocked?' blocked conflict-bar':'')+(partner?' partner':'');
+        marker.dataset.sections=items.map(item=>item.section).join(',');
+        const label=slot.blocked?'':slot.faculty+' · '+slot.section+(items.length>1?' +'+(items.length-1):'');
+        marker.textContent=label;
+        marker.setAttribute('aria-label',items.map(item=>item.course+' · '+item.faculty+' · '+item.section+' · '+formatCourseTimelineClock(item.start)+' – '+formatCourseTimelineClock(item.end)+(item.blocked?' unavailable':'')).join(', '));
+        if(grouped)marker.classList.add('grouped');
+        if(slot.blocked||partner)marker.setAttribute('aria-disabled','true');
+        const pixels=(entry.end-entry.start)/span*trackWidth;
+        marker.style.cssText='left:'+((entry.start-start)*100/span)+'%;width:'+((entry.end-entry.start)*100/span)+'%;font-size:'+Math.min(10,Math.max(8,(pixels-6)/(label.length*.62)))+'px';
+        if(!slot.blocked){
+          const depth=lanes.reduce((n,list,i)=>list.some(t=>overlaps(t,entry))?i+1:n,1);
+          const shared=events.some(t=>overlaps(t,entry));
+          const bottom=bars.some(t=>overlaps(t,entry))?32:37;
+          const step=shared?(bottom-24)/Math.max(1,depth-1):(bottom-1)/depth;
+          marker.style.top=(shared?24+step*(entry.lane-1):depth===1?6:1+step*entry.lane)+'px';
+          marker.style.height=(depth===1?22:step-1)+'px';
+          if(step<14)marker.style.borderWidth='1px';
+        }
+        track.append(marker);
+        const target={marker,slot,items,section:grouped?null:slot.section,grouped,label};
+        if(partner)h.partners.push(target);else h.targets.push(target);
       }
     }
     alignHeldCourse(h);
@@ -6872,26 +6906,28 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
   function openGroup(h,target){
     if(hold!==h||h.hoverGroup!==target||!target.marker.isConnected)return;
     const r=target.marker.getBoundingClientRect();
-    if(!inside(h.cx,h.cy,r,3)){h.hoverGroup=null;return}
+    if(!inside(h.cx,h.cy,r,target.slot.blocked?4:3)){h.hoverGroup=null;return}
     const menu=document.createElement('div');
     menu.className='timeline-menu';
     menu.setAttribute('role','list');
     const above=r.top>innerHeight-r.bottom;
     const space=Math.max(40,(above?r.top:innerHeight-r.bottom)-24);
     const rowHeight=h.touch?38:31;
-    const cols=Math.min(Math.max(1,Math.floor((innerWidth-24)/144)),Math.ceil(target.items.length/Math.max(1,Math.floor(space/(rowHeight+3)))));
+    const conflict=target.slot.blocked;
+    if(conflict){menu.classList.add('conflicts');menu.style.maxHeight=space+'px'}
+    const cols=Math.min(Math.max(1,Math.floor((innerWidth-24)/(conflict?174:144))),Math.ceil(target.items.length/Math.max(1,Math.floor(space/(rowHeight+3)))));
     const rows=Math.ceil(target.items.length/cols);
     menu.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
-    menu.style.gridAutoRows=Math.max(16,Math.min(rowHeight,Math.floor(space/rows)-3))+'px';
-    menu.style.width=(cols*154+12)+'px';
+    menu.style.gridAutoRows=Math.max(conflict?40:16,Math.min(rowHeight,Math.floor(space/rows)-3))+'px';
+    menu.style.width=(cols*(conflict?181:154)+12)+'px';
     h.rows=target.items.map(slot=>{
       const marker=document.createElement('div');
       marker.className='timeline-menu-item'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
       marker.setAttribute('role','listitem');
       marker.dataset.section=slot.section;
-      marker.textContent=slot.faculty+' · '+slot.section;
+      marker.textContent=(conflict?slot.course+' · ':'')+slot.faculty+' · '+slot.section;
       const note=document.createElement('small');
-      note.textContent=slot.blocked?'Blocked':slot.lab?'Lab':'Class';
+      note.textContent=conflict?formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end):slot.lab?'Lab':'Class';
       marker.append(note);
       menu.append(marker);
       return {slot,marker,section:slot.section};
@@ -6943,7 +6979,7 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
       }
     }
     const next=nearestMarker(h);
-    const group=next?.grouped&&inside(h.cx,h.cy,next.rect,2)?next:null;
+    const group=next?.grouped&&inside(h.cx,h.cy,next.rect,next.slot.blocked?4:2)?next:null;
     if(!release&&group!==h.hoverGroup){
       clearTimeout(h.groupTimer);
       h.hoverGroup=group;
@@ -6957,13 +6993,19 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
     // Never pull a drop off an existing class, including the original.
     const under=document.elementFromPoint(x,y);
     if(!timelineGrid.contains(under)||under.closest('.course-timeline-event'))return null;
-    // A nearby valid magnet must never capture a release on a red marker.
-    for(const marker of timelineGrid.querySelectorAll('.timeline-option.blocked:not(.grouped)')){
-      const r=marker.getBoundingClientRect();
-      if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return null;
+    // Give thin red intervals a forgiving hover area, without letting nearby
+    // available sections capture a release on a conflict or its grey partner.
+    for(const target of h.targets){
+      if(!target.slot.blocked)continue;
+      const r=target.marker.getBoundingClientRect();
+      if(x>=r.left&&x<=r.right&&y>=r.top-2&&y<=r.bottom+1){
+        target.rect=r;return target;
+      }
     }
+    for(const target of h.partners)if(inside(x,y,target.marker.getBoundingClientRect()))return null;
     let best=null,score=Infinity;
     for(const target of h.targets){
+      if(target.slot.blocked)continue;
       const r=target.marker.getBoundingClientRect();
       if(!r.width||r.bottom<=0||r.top>=innerHeight)continue;
       const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom);
@@ -6998,6 +7040,13 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
       if((speed<0&&grid.top<0)||(speed>0&&grid.bottom>innerHeight))
         window.scrollBy({top:Math.sign(speed)*Math.min(640,Math.abs(speed)*14)*dt,behavior:'instant'});
     }
+    if(h.menu&&h.group.slot.blocked&&h.menu.scrollHeight>h.menu.clientHeight){
+      const bounds=h.menu.getBoundingClientRect();
+      if(inside(h.cx,h.cy,bounds)){
+        const direction=h.cy<bounds.top+15?-1:h.cy>bounds.bottom-15?1:0;
+        h.menu.scrollTop+=direction*dt*145;
+      }
+    }
     const next=h.menu||Math.hypot(h.cx-h.x,h.cy-h.y)>7?nearestOption(h):null;
     if(next!==h.snap){
       h.snap=next;
@@ -7005,15 +7054,23 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
         t.marker.classList.toggle('linked',!!next?.section&&t.items.some(item=>item.section===next.section));
         t.marker.classList.toggle('snapped',t===next&&!t.slot.blocked);
       }
+      // A group can contain different lab times. Only the hovered row determines
+      // the active partner once the floating list is open.
+      for(const partner of h.partners){
+        const matched=partner.items.find(item=>item.section===next?.section);
+        partner.marker.classList.toggle('linked',!!matched);
+        partner.marker.textContent=matched?matched.faculty+' · '+matched.section:partner.label;
+      }
       for(const row of h.rows||[])row.marker.classList.toggle('snapped',row===next);
-      const code=h.chosen.courseCode;
+      const code=h.node.dataset.meetingCode||h.chosen.courseCode;
       h.lift.textContent=next?.section||h.chosen.section||code;
-      h.caption.textContent=next?.grouped?'Hold here, then drag to a section':next
+      h.caption.textContent=next?.slot.blocked?'Hold here to see conflicts':next?.grouped?'Hold here, then drag to a section':next
         ?next.marker.textContent+' · '+formatCourseTimelineClock(next.slot.start)+(h.adding?' · Release to add':' · Release to switch')
         :code+(h.adding?'':' · Sec '+h.chosen.section)+' · Drag to an available section';
       h.captionWidth=h.caption.offsetWidth;
     }
-    const r=next?.rect;
+    const r=next?.slot.blocked?null:next?.rect;
+    h.lift.style.visibility=next?.slot.blocked?'hidden':'';
     const x=r?r.left+r.width/2:h.cx,y=r?r.top+r.height/2:h.cy;
     // Integrate a damped spring in small steps even on low-refresh displays.
     if(h.reduced){h.px=x;h.py=y}
@@ -7050,7 +7107,7 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
     const code=button.closest('.course-timeline-event').dataset.owner;
     hideTooltip();hidePlayhead();
     removeAdvisingSelection(code);
-    if(e.detail===0)[...tray.children].find(el=>el.dataset.owner===code)?.focus({preventScroll:true});
+    if(e.detail===0)[...tray.querySelectorAll('.timeline-course')].find(el=>el.dataset.owner===code)?.focus({preventScroll:true});
   });
   timelineGrid.addEventListener('contextmenu',e=>{
     if(e.target.closest('.course-timeline-event')&&(hold||e.pointerType==='touch'))e.preventDefault();
