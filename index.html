@@ -6508,6 +6508,7 @@ onAuthStateChanged(auth,user=>{
 
 <style id="timeline-options">
 .course-timeline-event {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html.timeline-holding {overflow-anchor:none}
 #courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
@@ -6594,6 +6595,24 @@ onAuthStateChanged(auth,user=>{
     timelineGrid.querySelectorAll('.course-timeline-day-row').forEach(el=>el.style.removeProperty('--preview-height'));
     timelineGrid.parentElement.scrollLeft=h.scroll;
     hint.classList.remove('preview-note');hint.textContent=idleHint;
+    if(h.anchor){
+      hint.style.removeProperty('padding-bottom');
+      window.scrollTo({top:h.anchor.scrollY,behavior:'instant'});
+      document.documentElement.classList.remove('timeline-holding');
+    }
+  }
+  // Preserve the grabbed point, even when the legend wraps or earlier days grow.
+  function alignHeldCourse(h){
+    if(!h.anchor)return;
+    const shift=h.node.getBoundingClientRect().top-h.anchor.top;
+    if(!shift)return;
+    window.scrollBy({top:shift,behavior:'instant'});
+    // At the document end a shorter hint can leave too little scroll range.
+    const remaining=h.node.getBoundingClientRect().top-h.anchor.top;
+    if(remaining>1){
+      hint.style.paddingBottom=Math.ceil(remaining)+'px';
+      window.scrollBy({top:remaining,behavior:'instant'});
+    }
   }
   function preview(h){
     if(hold!==h||!h.node.isConnected)return;
@@ -6624,6 +6643,10 @@ onAuthStateChanged(auth,user=>{
         }
       }
     }
+    if(h.id!=='keyboard'){
+      document.documentElement.classList.add('timeline-holding');
+      h.anchor={top:h.node.getBoundingClientRect().top,scrollY:window.scrollY};
+    }
     h.visible=true;touchTapStart=null;hideTooltip();hidePlayhead();
     const box=timelineGrid.parentElement;
     h.scroll=box.scrollLeft;
@@ -6634,7 +6657,7 @@ onAuthStateChanged(auth,user=>{
     hint.classList.add('preview-note');
     hint.textContent=code+' · '+(count?count+' available':'No other available sections')
       +(blockedCount?' · '+blockedCount+' blocked in red':'');
-    if(!slots.length)return;
+    if(!slots.length){alignHeldCourse(h);return}
     if(count&&h.id!=='keyboard')hint.textContent+=' · Drag to switch';
     const start=Number(timelineGrid.dataset.timelineStart),span=Number(timelineGrid.dataset.timelineEnd)-start;
     timelineGrid.classList.add('previewing');
@@ -6673,6 +6696,7 @@ onAuthStateChanged(auth,user=>{
       }
       if(lanes.length>1)day.style.setProperty('--preview-height',(lanes.length*24+14)+'px');
     }
+    alignHeldCourse(h);
   }
   function beginHold(node,id,x,y){
     clearHold();suppressTarget=null;
