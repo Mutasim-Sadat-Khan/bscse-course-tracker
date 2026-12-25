@@ -1824,12 +1824,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     main .top-actions .appearance .theme-icon {display:none}
     main .top-actions .appearance {gap:4px}
   }
-  @media(max-width:420px) {
-    main .topline .top-actions:has(#graphicsButton) {grid-template-columns:minmax(0,1fr) auto!important}
-    main .topline .top-actions .developer-credit {grid-row:2;grid-column:1/-1;justify-self:center}
-    main .topline .top-actions .appearance {grid-column:2;grid-row:1}
-    main .topline .top-actions #installAppBtn {grid-row:3!important}
-  }
+
 }
 @media print {#graphicsButton,#graphicsPanel {display:none!important}}
 </style>
@@ -1855,6 +1850,9 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
         return cached.level;
       }
     }catch{}
+    const phone=matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    const cores=navigator.hardwareConcurrency;
+    if(phone&&(!ram||ram<=4||!cores||cores<=4))return 'balanced';
     return 'high';
   }
   function preference(){const p=read(key);return levels.includes(p)?p:'auto'}
@@ -1875,19 +1873,28 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}
     });
     display();
-    // Short samples only. A slow interaction must recur before we lower quality.
-    let frame=0, slow=0, cooldown=performance.now()+3000, previous=0, gaps=[], activeUntil=0, lastSample=0;
+    // Sample short visible windows. Compare against an absolute frame budget:
+    // a consistently slow device should not set its own target to 30 fps.
+    let frame=0, previous=null, gaps=[], activeUntil=0, lastSample=0;
+    let slow=0, smooth=0, lastGesture=-Infinity, cooldown=performance.now()+800;
+    let wakeup=0;
     function cancel(){
-      cancelAnimationFrame(frame);frame=0;previous=0;gaps=[];slow=0;activeUntil=0;
+      cancelAnimationFrame(frame);clearTimeout(wakeup);
+      frame=0;previous=null;gaps=[];slow=smooth=0;activeUntil=0;lastGesture=-Infinity;
+    }
+    function schedule(){
+      clearTimeout(wakeup);
+      if(choice==='auto'&&!document.hidden&&!panel.open)
+        wakeup=setTimeout(monitor,Math.max(100,cooldown-performance.now()+100));
     }
     function apply(next){
       cancel();level=next;root.dataset.graphics=next;display();
       window.dispatchEvent(new Event('nsu:graphics'));
-      cooldown=performance.now()+1000;
+      cooldown=performance.now()+650;
+      schedule();
     }
     panel.addEventListener('change',e=>{
       choice=e.target.value;save(key,choice);
-      // Explicitly returning to Automatic requests a fresh measurement.
       if(choice==='auto')save(learned,'');
       apply(choice==='auto'?initial():choice);
     });
@@ -1896,52 +1903,57 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
       if(p!==choice||next!==level){choice=p;apply(next)}
     }
     window.addEventListener('storage',e=>{if(!e.key||e.key===key||e.key===learned)sync()});
-    window.addEventListener('pageshow',sync);
+    window.addEventListener('pageshow',e=>{if(e.persisted)sync();schedule()});
     function sample(now){
       frame=0;
       if(document.hidden||choice!=='auto'||level==='performance'||panel.open){cancel();return}
-      if(previous && now>previous)gaps.push(Math.min(200,now-previous));
+      if(previous!==null&&now>previous)gaps.push(Math.min(now-previous,250));
       previous=now;
-      const span=gaps.reduce((a,b)=>a+b,0);
-      if(span>=1000){
-        // Estimate the frame interval from the fastest 20%, capped at a 60 Hz target.
-        const sorted=gaps.slice().sort((a,b)=>a-b);
-        const interval=Math.max(1000/60,sorted[Math.floor(sorted.length*.2)]);
-        const fps=gaps.length*1000/span;
-        const missed=gaps.filter(g=>g>interval*1.65).length/gaps.length;
-        // A consistent 30 Hz cadence is common in power-saving modes.
-        // Only react to sustained low throughput or frequent uneven frames.
-        const bad=level==='high'
-          ? fps<26 || (fps<38 && missed>.35)
-          : fps<21 || (fps<28 && missed>.4);
+      const span=gaps.reduce((sum,ms)=>sum+ms,0);
+      if(span>=750){
+        const fps=1000*gaps.length/span;
+        const late=gaps.filter(ms=>ms>26).length/gaps.length;
+        const stalls=gaps.filter(ms=>ms>50).length;
+        const high=level==='high';
+        const bad=high?(fps<45||late>.22||stalls>=3):(fps<29||stalls>=4);
         slow=bad?slow+1:0;
         gaps=[];lastSample=now;
-        if(slow>=3){
-          const next=level==='high'?'balanced':'performance';
+        if(slow>=2||fps<(high?24:16)){
+          const next=high?'balanced':'performance';
           retryAt=Date.now()+retryAfter;
           save(learned,JSON.stringify({level:next,until:retryAt}));
-          apply(next);if(next==='balanced')setTimeout(monitor,1200);return;
+          apply(next);return;
+        }
+        // On constrained phones try High only after smooth active use.
+        // Idle animation alone is not evidence of smooth scrolling.
+        if(!high&&!retryAt){
+          if(fps<55||late>.06)smooth=0;
+          else if(now-lastGesture<750)smooth++;
+          if(smooth>=3){apply('high');return}
         }
       }
       if(now<activeUntil)frame=requestAnimationFrame(sample);
-      else {previous=0;gaps=[]}
+      else {previous=null;gaps=[]}
     }
-    function monitor(){
+    function monitor(event){
       const now=performance.now();
-      if(choice!=='auto'||document.hidden||panel.open||now<cooldown)return;
-      if(retryAt && Date.now()>=retryAt){
-        apply(initial());
-        setTimeout(monitor,1200);
-        return;
+      if(choice!=='auto'||document.hidden||panel.open)return;
+      if(retryAt&&Date.now()>=retryAt){
+        retryAt=0;
+        if(level==='performance'){apply('balanced');return}
       }
       if(level==='performance')return;
-      if(now-lastSample>15000)slow=0;
-      activeUntil=now+3500;
+      if(event&&(event.type==='scroll'||event.type==='touchmove'||event.type==='input'))lastGesture=now;
+      if(now<cooldown)return;
+      if(now-lastSample>15000)slow=smooth=0;
+      activeUntil=now+2600;
       if(!frame)frame=requestAnimationFrame(sample);
     }
-    document.addEventListener('visibilitychange',cancel);
-    for(const name of ['scroll','pointerdown','input'])window.addEventListener(name,monitor,{capture:true,passive:true});
-    setTimeout(monitor,3500);
+    document.addEventListener('visibilitychange',()=>{cancel();schedule()});
+    panel.addEventListener('close',schedule);
+    for(const name of ['scroll','touchmove','pointerdown','input'])
+      window.addEventListener(name,monitor,{capture:true,passive:true});
+    schedule();
   });
 })();
 </script>
@@ -2102,12 +2114,46 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
   }
 }
 </style>
+<style id="adaptive-header">
+@media screen and (pointer:coarse),screen and (max-width:700px) {
+  html[data-graphics="balanced"]:root {--blur:none!important}
+}
+@media screen and (max-width:1024px) {
+  html body main .topline {display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"curriculum curriculum install" "badge credit controls";
+    align-items:center!important;column-gap:8px!important;row-gap:10px!important;min-width:0}
+  html body main .topline .top-actions {display:contents!important}
+  #curriculumEyebrow {grid-area:curriculum;min-width:0;width:auto;line-height:1.4;overflow-wrap:anywhere}
+  html body main .topline .top-actions #installAppBtn {grid-area:install!important;justify-self:end;
+    margin:0;min-height:34px;padding:6px 10px;font-size:12px}
+  html body main .topline .top-actions #trackerBadge {grid-area:badge;justify-self:start;min-width:0;
+    padding:7px 9px;gap:5px;font-size:11px;white-space:normal;line-height:1.25}
+  html body main .topline .top-actions .developer-credit {grid-area:credit;justify-self:center;
+    padding:7px 10px!important;font-size:11px;line-height:1.3;text-align:center;white-space:normal;min-width:0}
+  html body main .topline .top-actions .appearance {grid-area:controls;display:flex;
+    flex-wrap:nowrap;align-items:center;justify-self:end;gap:6px}
+}
+@media screen and (min-width:541px) and (max-width:1024px) {
+  html body main .topline {grid-template-columns:auto minmax(0,1fr) auto}
+}
+@media screen and (max-width:700px) {
+  html body main .topline .appearance #themeLabel,html body main .topline .appearance .theme-icon {display:none}
+  html body main .topline .appearance #themeToggle {min-height:36px;padding:5px 7px;gap:0}
+  html body main .topline .appearance #graphicsButton,html body main .topline .appearance .motion-control {width:36px;height:36px}
+}
+@media screen and (max-width:540px) {
+  html body main .topline {grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"curriculum install" "badge controls" "credit credit"}
+  html body main .topline .top-actions .developer-credit {justify-self:center}
+  #curriculumEyebrow {font-size:10px;letter-spacing:.035em;text-wrap:balance}
+}
+</style>
 </head>
 <body><dialog id="graphicsPanel" aria-labelledby="graphicsTitle">
   <header><h2 id="graphicsTitle">Graphics quality</h2><button type="button" aria-label="Close graphics settings">×</button></header>
-  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Recommended · Adapts to this device</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="auto"><span><b>Automatic</b><small>Adjusts to device capacity and frame rate</small></span></label>
   <label><input type="radio" name="graphicsMode" value="high"><span><b>High</b><small>Full glass blur and flowing colors</small></span></label>
-  <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Lighter blur and slower updates</small></span></label>
+  <label><input type="radio" name="graphicsMode" value="balanced"><span><b>Balanced</b><small>Reduced effects and slower background animation</small></span></label>
   <label><input type="radio" name="graphicsMode" value="performance"><span><b>Performance</b><small>Solid colors · No blur, shadows or animation</small></span></label>
   <output aria-live="polite"></output>
 </dialog>
@@ -2115,7 +2161,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
 <div class="ambient-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main>
 <div class="topline">
-<div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
+<div class="eyebrow" id="curriculumEyebrow">NSU · ECE Curriculum · 130 Credits</div>
 <div class="top-actions">
 <span class="pill" id="trackerBadge">Offline course tracker</span>
 <span class="developer-credit">Developed by Mutasim Sadat Khan</span>
@@ -2643,7 +2689,7 @@ function showDepartment(department) {
   for(const id of Object.keys(openElectSelections))delete openElectSelections[id];
   Object.assign(openElectSelections,state.openElectSelections||{});
   byId('departmentSelect').value=activeDepartment;
-  byId('curriculumEyebrow').textContent='NSU · ECE Curriculum · 130 Credits';
+  byId('curriculumEyebrow').textContent='NSU · ECE Curriculum · 130 Credits';
   byId('courseHeading').textContent='ECE Course Tracker';
   document.title='ECE Course Tracker';
   byId('planMessage').textContent='';
@@ -7676,17 +7722,7 @@ html[data-graphics="performance"] :is(#courseTimelineGrid,#timelineCourses) .hel
   .top-actions .appearance #themeToggle{gap:4px;min-height:32px;padding:5px 6px}
 }
 </style>
-<style>
-@media screen and (max-width:650px) {
-  main .topline .top-actions{display:grid!important;width:100%!important;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px!important}
-  main .top-actions .developer-credit{white-space:normal!important;min-width:0;text-align:center;padding:5px 3px!important;line-height:1.15}
-  main .top-actions #installAppBtn{grid-column:1/-1!important}
-  main .top-actions .pill{padding-inline:4px}
-}
-@media screen and (max-width:365px) {
-  main .top-actions .appearance .theme-icon{display:none}
-}
-</style>
+
 <style>
 #preadvising .plan-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.7vw,12px)}
 #preadvising .plan-metric {display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;text-align:center}
