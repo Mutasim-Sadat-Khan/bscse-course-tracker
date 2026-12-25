@@ -2303,7 +2303,7 @@ main .toolbar:not(:has(button:not([hidden]),.save-state.error)){display:none}
     <div class="course-timeline-scroll" role="region" aria-label="Weekly course timeline. Scroll horizontally to view all hours." tabindex="0">
       <div class="course-timeline-grid" id="courseTimelineGrid"></div>
     </div>
-    <p id="timelineHint" aria-live="polite">Hold a course below or a scheduled class. Drag to a green class or blue lab and release. Red means unavailable.</p>
+    <p id="timelineHint" aria-live="polite">Hold a course below or a scheduled class. Drag to a green class or blue lab and release. Pause on +N to choose a section. Red means unavailable.</p>
     <p class="course-timeline-empty" id="courseTimelineEmpty">Your timetable is empty. Choose a section to add your first class.</p>
     <section class="timeline-plan" aria-labelledby="timelinePlanTitle">
       <h3 id="timelinePlanTitle">Pre-advising courses</h3>
@@ -3054,6 +3054,17 @@ function renderCourseTimeline(){
   }).join('');
 
   const timelineDays=[...COURSE_TIMELINE_DAYS];
+  // Reserve Friday before a hold if any planned course can meet then.
+  const previewCodes=new Set(advisingSelections.flatMap(item=>[item.courseCode,item.labCourseCode]));
+  for(const id of preAdvisedIds){
+    const course=courseById.get(id);
+    if(!course)continue;
+    const code=offeredCodeForCourse(course);
+    previewCodes.add(code);
+    if(code)previewCodes.add(pairedLabCodeForCourse(course,code));
+  }
+  if([...previewCodes].some(code=>offeredByCode.get(code)?.some(row=>parseOfferedSchedule(row.Time)?.days.has('F'))))
+    timelineDays.push(['F','Friday']);
   const byDay=new Map(timelineDays.map(([code])=>[code,[]]));
   for(const item of advisingSelections){
     const sessions=[
@@ -6587,7 +6598,23 @@ html.timeline-holding {overflow-anchor:none}
 #courseTimelineGrid {--option-ink:#00633b;--option-line:#07844e}
 [data-theme="dark"] #courseTimelineGrid {--option-ink:#a2ffce;--option-line:#54e69d}
 .previewing :is(.course-timeline-bus-event,.course-timeline-bus-return,.course-timeline-playhead) {display:none!important}
-.previewing .course-timeline-day-row {min-height:var(--preview-height,38px)}
+.previewing .course-timeline-event.split-row {clip-path:inset(0 0 5px 0 round 5px)}
+.timeline-option.blocked.group-open {outline-color:var(--blocked-line)}
+.timeline-menu {
+  position:fixed;z-index:2147483647;pointer-events:none;display:grid;gap:3px;
+  background:var(--light);color:var(--ink);border:1px solid var(--line);border-radius:11px;
+  padding:5px;box-shadow:0 6px 22px #001d3552;font:750 12px/1.15 system-ui;
+  box-sizing:border-box;max-width:calc(100vw - 12px);overflow:hidden;
+}
+.timeline-menu-item {display:flex;justify-content:space-between;gap:10px;align-items:center;
+  padding:0 9px;border-radius:6px;white-space:nowrap;color:#11673f;background:#dff7e9}
+.timeline-menu-item.lab {color:#134997;background:#e1edff}
+.timeline-menu-item.blocked {color:#922130;background:#ffe1e5}
+.timeline-menu-item.snapped {color:white;background:#087147;outline:2px solid white;outline-offset:-3px}
+.timeline-menu-item.lab.snapped {background:#215bc2}
+.timeline-menu-item small {font:600 10px system-ui}
+.timeline-option.group-open {outline:2px solid var(--option-line);outline-offset:1px}
+@media print {.timeline-menu {display:none!important}}
 .previewing :is(.course-timeline-event,.timeline-course) {transition:none!important}
 .timeline-option {
   position:absolute;box-sizing:border-box;z-index:3;pointer-events:none;
@@ -6653,6 +6680,7 @@ html.timeline-holding {overflow-anchor:none}
   // Keep the preview transient until a deliberate drop on a valid section.
   const hint=document.getElementById('timelineHint');
   const idleHint=hint.textContent;
+  const meta=timelineGrid.closest('.course-timeline-content').querySelector('.course-timeline-meta');
   const tray=document.getElementById('timelineCourses');
   const choices=document.getElementById('timelineChoices');
   let hold=null, suppressTarget=null, suppressUntil=0;
@@ -6660,6 +6688,7 @@ html.timeline-holding {overflow-anchor:none}
     if(!hold)return;
     const h=hold;hold=null;
     clearTimeout(h.timer);
+    closeGroup(h);
     cancelAnimationFrame(h.frame);
     h.lift?.remove();h.caption?.remove();
     timelineGrid.classList.remove('dragging');
@@ -6668,8 +6697,9 @@ html.timeline-holding {overflow-anchor:none}
     if(!h.visible)return;
     suppressTarget=h.node;suppressUntil=Date.now()+800;
     timelineGrid.classList.remove('previewing');
-    timelineGrid.querySelectorAll('.timeline-option,.preview-friday').forEach(el=>el.remove());
-    timelineGrid.querySelectorAll('.course-timeline-day-row').forEach(el=>el.style.removeProperty('--preview-height'));
+    timelineGrid.querySelectorAll('.timeline-option').forEach(el=>el.remove());
+    timelineGrid.querySelectorAll('.split-row').forEach(el=>el.classList.remove('split-row'));
+    for(const el of [meta,hint]){el.style.removeProperty('height');el.style.removeProperty('overflow')}
     timelineGrid.parentElement.scrollLeft=h.scroll;
     hint.classList.remove('preview-note');hint.textContent=idleHint;
     if(h.anchor){
@@ -6727,6 +6757,10 @@ html.timeline-holding {overflow-anchor:none}
       document.documentElement.classList.add('timeline-holding');
       h.anchor={top:h.node.getBoundingClientRect().top,scrollY:window.scrollY};
     }
+    for(const el of [meta,hint]){
+      el.style.height=el.getBoundingClientRect().height+'px';
+      el.style.overflow='hidden';
+    }
     h.visible=true;touchTapStart=null;hideTooltip();hidePlayhead();
     const box=timelineGrid.parentElement;
     h.scroll=box.scrollLeft;
@@ -6743,40 +6777,48 @@ html.timeline-holding {overflow-anchor:none}
     const start=Number(timelineGrid.dataset.timelineStart),span=Number(timelineGrid.dataset.timelineEnd)-start;
     timelineGrid.classList.add('previewing');
     const trackWidth=referenceTrack().clientWidth;
-    if(slots.some(s=>s.day==='F')&&!timelineGrid.querySelector('[data-day=F]')){
-      const friday=timelineGrid.querySelector('.course-timeline-day-row').cloneNode(true);
-      friday.classList.add('preview-friday');
-      friday.querySelectorAll('.course-timeline-event,.course-timeline-bus-event,.course-timeline-bus-return').forEach(el=>el.remove());
-      friday.querySelector('.course-timeline-day-label').textContent='Friday';
-      friday.querySelector('.course-timeline-track').dataset.day='F';
-      timelineGrid.append(friday);
-    }
     for(const track of timelineGrid.querySelectorAll('.course-timeline-track')){
-      const day=track.parentElement;
-
+      const groups=new Map();
+      for(const slot of slots){
+        if(slot.day!==track.dataset.day)continue;
+        const key=slot.start+'-'+slot.end;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(slot);
+      }
       const events=[...track.querySelectorAll('.course-timeline-event')];
-      const lanes=[events.map(e=>[+e.dataset.startMinute,+e.dataset.endMinute])];
-      const options=slots.filter(s=>s.day===track.dataset.day).sort((a,b)=>a.start-b.start||a.end-b.end);
-      for(const slot of options){
-        let lane=lanes.findIndex(items=>items.every(([a,b])=>slot.end<=a||slot.start>=b));
+      const lanes=[events.map(el=>({start:+el.dataset.startMinute,end:+el.dataset.endMinute,el}))];
+      const entries=[...groups.values()].sort((a,b)=>a[0].start-b[0].start||a[0].end-b[0].end);
+      for(const items of entries){
+        items.sort((a,b)=>Number(a.blocked)-Number(b.blocked)||Number(a.section)-Number(b.section));
+        const slot=items[0], grouped=items.length>1;
+        const overlaps=item=>slot.start<item.end&&item.start<slot.end;
+        let lane=lanes.findIndex(list=>!list.some(overlaps));
         if(lane<0){lane=lanes.length;lanes.push([])}
-        lanes[lane].push([slot.start,slot.end]);
+        for(const event of lanes[0])if(event.el&&overlaps(event))event.el.classList.add('split-row');
         const marker=document.createElement('span');
         marker.className='timeline-option'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
-        const numbers=slot.section;
-        const text=slot.faculty+' · '+numbers;
-        marker.dataset.sections=numbers;
-        if(slot.blocked){
-          marker.setAttribute('aria-disabled','true');
-        }else h.targets.push({marker,section:numbers,slot});
-        marker.setAttribute('aria-label',slot.course+' · '+text+' · '+formatCourseTimelineClock(slot.start)+' – '+formatCourseTimelineClock(slot.end)+(slot.blocked?' · Conflict, unavailable':''));
+        marker.dataset.sections=items.map(item=>item.section).join(',');
+        const label=slot.faculty+' · '+slot.section+(grouped?' +'+(items.length-1):'');
+        marker.textContent=label;
+        marker.setAttribute('aria-label',items.map(item=>item.course+' · '+item.faculty+' · '+item.section+(item.blocked?' unavailable':'')).join(', '));
+        if(grouped)marker.classList.add('grouped');
+        if(slot.blocked)marker.setAttribute('aria-disabled','true');
         const pixels=(slot.end-slot.start)/span*trackWidth;
-        marker.textContent=text;
-        if(text.length*6+8>pixels)marker.style.fontSize=Math.max(8,Math.floor((pixels-8)/(text.length*.6)))+'px';
-        marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;top:'+(8+lane*24)+'px;height:22px';
+        marker.style.cssText='left:'+((slot.start-start)*100/span)+'%;width:'+((slot.end-slot.start)*100/span)+'%;font-size:'+Math.min(10,Math.max(8,(pixels-6)/(label.length*.62)))+'px';
         track.append(marker);
+        const target={marker,slot,items,section:grouped?null:slot.section,grouped,lane,start:slot.start,end:slot.end};
+        lanes[lane].push(target);
+        if(!slot.blocked||grouped)h.targets.push(target);
       }
-      if(lanes.length>1)day.style.setProperty('--preview-height',(lanes.length*24+14)+'px');
+      // Fit distinct, partially overlapping times inside the existing day.
+      for(const target of lanes.flat()){
+        if(!target.marker)continue;
+        const depth=lanes.reduce((n,list,i)=>list.some(t=>t.start<target.end&&target.start<t.end)?i+1:n,1);
+        const shared=lanes[0].some(t=>t.el&&t.start<target.end&&target.start<t.end);
+        const step=shared?12/Math.max(1,depth-1):36/depth;
+        target.marker.style.top=(shared?25+step*(target.lane-1):depth===1?8:1+step*target.lane)+'px';
+        target.marker.style.height=(shared?step:depth===1?22:step-1)+'px';
+      }
     }
     alignHeldCourse(h);
   }
@@ -6803,14 +6845,96 @@ html.timeline-holding {overflow-anchor:none}
     drawDrag(h,h.last);
   }
 
-  function nearestOption(h){
+  function closeGroup(h){
+    clearTimeout(h.groupTimer);
+    h.hoverGroup=null;
+    h.menu?.remove();
+    h.menu=null;
+    h.group?.marker.classList.remove('group-open');
+    h.group=null;
+    h.rows=[];
+    if(h.caption)h.caption.style.display='';
+    if(h.lift)h.lift.style.display='';
+  }
+  function inside(x,y,r,pad=0){
+    return x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;
+  }
+  function openGroup(h,target){
+    if(hold!==h||h.hoverGroup!==target||!target.marker.isConnected)return;
+    const r=target.marker.getBoundingClientRect();
+    if(!inside(h.cx,h.cy,r,3)){h.hoverGroup=null;return}
+    const menu=document.createElement('div');
+    menu.className='timeline-menu';
+    menu.setAttribute('role','list');
+    const above=r.top>innerHeight-r.bottom;
+    const space=Math.max(40,(above?r.top:innerHeight-r.bottom)-24);
+    const rowHeight=h.touch?38:31;
+    const cols=Math.min(Math.max(1,Math.floor((innerWidth-24)/144)),Math.ceil(target.items.length/Math.max(1,Math.floor(space/(rowHeight+3)))));
+    const rows=Math.ceil(target.items.length/cols);
+    menu.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
+    menu.style.gridAutoRows=Math.max(16,Math.min(rowHeight,Math.floor(space/rows)-3))+'px';
+    menu.style.width=(cols*154+12)+'px';
+    h.rows=target.items.map(slot=>{
+      const marker=document.createElement('div');
+      marker.className='timeline-menu-item'+(slot.lab?' lab':'')+(slot.blocked?' blocked':'');
+      marker.setAttribute('role','listitem');
+      marker.dataset.section=slot.section;
+      marker.textContent=slot.faculty+' · '+slot.section;
+      const note=document.createElement('small');
+      note.textContent=slot.blocked?'Blocked':slot.lab?'Lab':'Class';
+      marker.append(note);
+      menu.append(marker);
+      return {slot,marker,section:slot.section};
+    });
+    document.body.append(menu);
+    const left=Math.max(6,Math.min(innerWidth-menu.offsetWidth-6,h.cx-menu.offsetWidth/2));
+    const top=above?r.top-menu.offsetHeight-4:r.bottom+4;
+    menu.style.left=left+'px';
+    menu.style.top=Math.max(4,Math.min(innerHeight-menu.offsetHeight-4,top))+'px';
+    h.group=target;h.menu=menu;
+    target.marker.classList.add('group-open');
+    h.caption.style.display=h.lift.style.display='none';
+  }
+  function groupChoice(h){
+    const x=h.cx,y=h.cy;
+    const menu=h.menu.getBoundingClientRect(),base=h.group.marker.getBoundingClientRect();
+    if(inside(x,y,menu)){
+      for(const row of h.rows){
+        const r=row.marker.getBoundingClientRect();
+        if(inside(x,y,r)){
+          if(row.slot.blocked)return null;
+          row.rect=r;return row;
+        }
+      }
+      return null;
+    }
+    // Keep the panel open across the small gap between the slot and list.
+    if(inside(x,y,base,5)||inside(x,y,menu,5))return null;
+    closeGroup(h);
+    return undefined;
+  }
+  function nearestOption(h,release=false){
+    if(h.menu){
+      const row=groupChoice(h);
+      if(row!==undefined)return row;
+    }
+    const next=nearestMarker(h);
+    const group=next?.grouped&&inside(h.cx,h.cy,next.rect,2)?next:null;
+    if(!release&&group!==h.hoverGroup){
+      clearTimeout(h.groupTimer);
+      h.hoverGroup=group;
+      if(group)h.groupTimer=setTimeout(()=>openGroup(h,group),200);
+    }
+    return next?.grouped?(release?null:group):next;
+  }
+  function nearestMarker(h){
     const {cx:x,cy:y}=h;
     if(x<0||y<0||x>=innerWidth||y>=innerHeight)return null;
     // Never pull a drop off an existing class, including the original.
     const under=document.elementFromPoint(x,y);
     if(!timelineGrid.contains(under)||under.closest('.course-timeline-event'))return null;
     // A nearby valid magnet must never capture a release on a red marker.
-    for(const marker of timelineGrid.querySelectorAll('.timeline-option.blocked')){
+    for(const marker of timelineGrid.querySelectorAll('.timeline-option.blocked:not(.grouped)')){
       const r=marker.getBoundingClientRect();
       if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return null;
     }
@@ -6835,7 +6959,7 @@ html.timeline-holding {overflow-anchor:none}
     h.last=now;
     // Keep the regular timeline scale. Pan only after dragging to a side.
     const box=timelineGrid.parentElement;
-    if(box.scrollWidth>box.clientWidth){
+    if(!h.menu&&!h.hoverGroup&&box.scrollWidth>box.clientWidth){
       const view=box.getBoundingClientRect();
       const inset=Math.min(40,view.width*.12);
       const side=Math.max(0,h.cx-view.right+inset)-Math.max(0,view.left+inset-h.cx);
@@ -6845,21 +6969,22 @@ html.timeline-holding {overflow-anchor:none}
     }
     const edge=Math.min(54,innerHeight*.1);
     const speed=Math.max(0,h.cy-innerHeight+edge)-Math.max(0,edge-h.cy);
-    if(speed){
+    if(speed&&!h.menu&&!h.hoverGroup){
       const grid=timelineGrid.getBoundingClientRect();
       if((speed<0&&grid.top<0)||(speed>0&&grid.bottom>innerHeight))
         window.scrollBy({top:Math.sign(speed)*Math.min(640,Math.abs(speed)*14)*dt,behavior:'instant'});
     }
-    const next=Math.hypot(h.cx-h.x,h.cy-h.y)>7?nearestOption(h):null;
+    const next=h.menu||Math.hypot(h.cx-h.x,h.cy-h.y)>7?nearestOption(h):null;
     if(next!==h.snap){
       h.snap=next;
       for(const t of h.targets){
-        t.marker.classList.toggle('linked',t.section===next?.section);
-        t.marker.classList.toggle('snapped',t===next);
+        t.marker.classList.toggle('linked',!!next?.section&&t.items.some(item=>item.section===next.section));
+        t.marker.classList.toggle('snapped',t===next&&!t.slot.blocked);
       }
+      for(const row of h.rows||[])row.marker.classList.toggle('snapped',row===next);
       const code=h.chosen.courseCode;
       h.lift.textContent=next?.section||h.chosen.section||code;
-      h.caption.textContent=next
+      h.caption.textContent=next?.grouped?'Hold here, then drag to a section':next
         ?next.marker.textContent+' · '+formatCourseTimelineClock(next.slot.start)+(h.adding?' · Release to add':' · Release to switch')
         :code+(h.adding?'':' · Sec '+h.chosen.section)+' · Drag to an available section';
       h.captionWidth=h.caption.offsetWidth;
@@ -6943,12 +7068,16 @@ html.timeline-holding {overflow-anchor:none}
     }
     if(!h.visible){if(distance>10)clearHold();return}
     if(!h.lift&&h.targets.length&&distance>7)startDrag(h);
+    else if(h.lift){
+      if(!h.menu&&distance<=7)closeGroup(h);
+      else nearestOption(h);
+    }
   },{passive:true,capture:true});
   window.addEventListener('pointerup',e=>{
     const h=hold;
     if(!h||h.id!==e.pointerId)return;
     h.cx=e.clientX;h.cy=e.clientY;
-    const drop=h.lift&&Math.hypot(h.cx-h.x,h.cy-h.y)>7&&nearestOption(h);
+    const drop=h.lift&&(h.menu||Math.hypot(h.cx-h.x,h.cy-h.y)>7)&&nearestOption(h,true);
     clearHold();
     if(drop&&(h.adding
       ?preAdvisedIds.includes(h.node.dataset.id)&&!advisingSelections.some(item=>item.courseCode===h.chosen.courseCode)
